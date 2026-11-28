@@ -48,16 +48,22 @@ export default function SettingsScreen() {
     setStatusMessage('');
     setErrorMessage('');
     try {
-      const { error } = await supabase.from('profiles').upsert(
-        {
-          id: user.id,
+      // A plain UPDATE of the signed-in user's own row. An upsert is an INSERT, which the database
+      // (correctly) only allows for id and full_name. The profile row itself is created by the
+      // on_auth_user_created trigger at sign-up.
+      const { data: updated, error } = await supabase
+        .from('profiles')
+        .update({
           full_name: name.trim(),
           phone: phone.trim() || null,
           city: city.trim() || null,
-        },
-        { onConflict: 'id' }
-      );
+        })
+        .eq('id', user.id)
+        .select('id');
       if (error) throw error;
+      if (!updated || updated.length === 0) {
+        throw new Error('Your profile was not found. Please sign out, sign in again, and retry.');
+      }
       await refreshProfile();
       setStatusMessage(t('settingsSaved'));
     } catch (saveError) {
