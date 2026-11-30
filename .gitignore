@@ -1,1 +1,5 @@
 04-android-development/becho_v1/
+.env*
+supabase/.branches/
+supabase/.temp/
+supabase/snippets/
