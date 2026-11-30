@@ -13,9 +13,12 @@ import {
   Share,
   StyleSheet,
   TouchableOpacity,
+  KeyboardAvoidingView,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
+import { WithModalInsets } from '../../components/modal-insets';
 import { useAppPreferences } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { formatListingPrice, formatTimeAgo, Listing } from '../../lib/listings';
@@ -54,6 +57,7 @@ export default function ListingDetailScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { theme, t } = useAppPreferences();
+  const insets = useSafeAreaInsets();
   const { settings } = usePlatformSettings();
   const translationRef = useRef(t);
 
@@ -619,11 +623,24 @@ export default function ListingDetailScreen() {
         visible={offerVisible}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setOfferVisible(false)}
       >
-        <View style={styles.modalScrim}>
+        <WithModalInsets>
+          {(insets) => (
+        <KeyboardAvoidingView style={styles.modalScrim} behavior="padding">
           <TouchableOpacity style={{ flex: 1 }} onPress={() => setOfferVisible(false)} />
-          <View style={[styles.offerSheet, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View
+            style={[
+              styles.offerSheet,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+                paddingBottom: Math.max(insets.bottom, 0) + 24,
+              },
+            ]}
+          >
             <View style={styles.offerSheetHeader}>
               <View>
                 <Text style={styles.offerTitle}>{t('makeAnOffer')}</Text>
@@ -666,7 +683,9 @@ export default function ListingDetailScreen() {
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
+          )}
+        </WithModalInsets>
       </Modal>
     </View>
   );

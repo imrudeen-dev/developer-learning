@@ -14,7 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
+import { WithModalInsets } from '../../components/modal-insets';
 import { useAppPreferences, type TranslationKey } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { BECHO_CATEGORIES } from '../../lib/constants';
@@ -72,6 +74,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { theme, t } = useAppPreferences();
+  const insets = useSafeAreaInsets();
   const { settings, error: settingsError } = usePlatformSettings();
   const [listings, setListings] = useState<ListingWithMetrics[]>([]);
   const [soldListings, setSoldListings] = useState<Listing[]>([]);
@@ -901,8 +904,12 @@ export default function HomeScreen() {
         visible={showFilters}
         transparent
         animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setShowFilters(false)}
       >
+        <WithModalInsets>
+          {(insets) => (
         <View className="flex-1 justify-end bg-black/60">
           <TouchableOpacity className="flex-1" onPress={() => setShowFilters(false)} />
           <View
@@ -911,6 +918,7 @@ export default function HomeScreen() {
               backgroundColor: theme.surface,
               borderColor: theme.border,
               maxHeight: '85%',
+              paddingBottom: Math.max(insets.bottom, 0) + 24,
             }}
           >
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
@@ -1027,6 +1035,8 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         </View>
+          )}
+        </WithModalInsets>
       </Modal>
     </View>
   );

@@ -279,7 +279,14 @@ export function AppTourProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      <Modal visible={visible} transparent animationType="fade" onRequestClose={() => void closeTour()}>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => void closeTour()}
+      >
         <View className="flex-1">
           {!target ? (
             <View

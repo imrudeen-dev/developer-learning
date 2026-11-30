@@ -8,6 +8,13 @@ import { supabase } from './supabase';
 
 const PUSH_TOKEN_STORAGE_KEY = 'becho_push_token_v1';
 
+/**
+ * Remote push needs Firebase (google-services.json) in the build, an FCM key uploaded to EAS,
+ * and the send-push-notification edge function deployed. Until that is set up the push card is
+ * hidden. Turn it on per build with EXPO_PUBLIC_PUSH_ENABLED=true.
+ */
+export const PUSH_ENABLED = process.env.EXPO_PUBLIC_PUSH_ENABLED === 'true';
+
 // Expo Go (Android) no longer supports remote push / notification channels.
 // Push only works in a development build or a production build with FCM configured.
 const isExpoGo =

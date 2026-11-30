@@ -18,7 +18,8 @@ import { isPlatformOwner, useAuth } from '../../lib/auth-context';
 import { getListingMetrics } from '../../lib/marketplace';
 import { useNotificationCenter } from '../../lib/notification-center';
 import type { PushRegistrationResult } from '../../lib/push-notifications';
-import { registerPushToken, unregisterPushToken } from '../../lib/push-notifications';
+import { PUSH_ENABLED, registerPushToken } from '../../lib/push-notifications';
+import { signOutSafely } from '../../lib/session';
 import { supabase } from '../../lib/supabase';
 import { BECHO_COLORS } from '../../lib/theme';
 import { TourTarget, useAppTour } from '../../lib/tour-context';
@@ -193,7 +194,7 @@ export default function ProfileScreen() {
   );
 
   useEffect(() => {
-    if (!userId || Platform.OS === 'web') return;
+    if (!PUSH_ENABLED || !userId || Platform.OS === 'web') return;
     let active = true;
     void registerPushToken(userId, false)
       .then((result) => {
@@ -305,28 +306,7 @@ export default function ProfileScreen() {
     Alert.alert('Request submitted', 'The platform team will review your seller profile.');
   };
 
-  const signOut = async () => {
-    if (user) {
-      try {
-        await unregisterPushToken(user.id);
-      } catch (tokenError) {
-        console.error('[Becho] Could not remove this device push token:', tokenError);
-        Alert.alert(
-          'Could not safely sign out',
-          'This device could still receive alerts for your account. Check your connection and try again.'
-        );
-        return;
-      }
-    }
-
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-    } catch (signOutError) {
-      console.error('[Becho] Sign out failed:', signOutError);
-      Alert.alert('Could not sign out', 'Please try again.');
-    }
-  };
+  const signOut = () => signOutSafely(user?.id);
 
   const messageForPushResult = (result: typeof pushStatus) => {
     switch (result) {
@@ -666,36 +646,38 @@ export default function ProfileScreen() {
           )}
           <Ionicons name="chevron-forward" size={17} color="#6b7280" />
         </TouchableOpacity>
-        <View className="border-b border-white/10 px-4 py-4">
-          <View className="flex-row items-center">
-            <Ionicons name="phone-portrait-outline" size={19} color="#d1d5db" />
-            <View className="ml-3 flex-1">
-              <Text className="text-sm font-semibold text-white">{t('devicePush')}</Text>
-              <Text className="mt-1 text-xs leading-5 text-gray-400">
-                {Platform.OS === 'web'
-                  ? t('webPushHint')
-                  : pushStatus === 'registered'
-                    ? t('pushEnabled')
-                    : t('pushHint')}
-              </Text>
+        {PUSH_ENABLED && (
+          <View className="border-b border-white/10 px-4 py-4">
+            <View className="flex-row items-center">
+              <Ionicons name="phone-portrait-outline" size={19} color="#d1d5db" />
+              <View className="ml-3 flex-1">
+                <Text className="text-sm font-semibold text-white">{t('devicePush')}</Text>
+                <Text className="mt-1 text-xs leading-5 text-gray-400">
+                  {Platform.OS === 'web'
+                    ? t('webPushHint')
+                    : pushStatus === 'registered'
+                      ? t('pushEnabled')
+                      : t('pushHint')}
+                </Text>
+              </View>
             </View>
+            {Platform.OS !== 'web' && (
+              <TouchableOpacity
+                onPress={() => void enablePushNotifications()}
+                disabled={pushBusy}
+                className="mt-3 self-start rounded-lg px-3 py-2"
+                style={{ backgroundColor: `${theme.primary}1A` }}
+                accessibilityRole="button"
+                accessibilityLabel={t('enablePush')}
+              >
+                <Text className="text-xs font-bold" style={{ color: theme.primary }}>
+                  {pushBusy ? t('starting') : pushStatus === 'registered' ? t('refreshPush') : t('enablePush')}
+                </Text>
+              </TouchableOpacity>
+            )}
+            {!!pushMessage && <Text className="mt-2 text-xs text-amber-200">{pushMessage}</Text>}
           </View>
-          {Platform.OS !== 'web' && (
-            <TouchableOpacity
-              onPress={() => void enablePushNotifications()}
-              disabled={pushBusy}
-              className="mt-3 self-start rounded-lg px-3 py-2"
-              style={{ backgroundColor: `${theme.primary}1A` }}
-              accessibilityRole="button"
-              accessibilityLabel={t('enablePush')}
-            >
-              <Text className="text-xs font-bold" style={{ color: theme.primary }}>
-                {pushBusy ? t('starting') : pushStatus === 'registered' ? t('refreshPush') : t('enablePush')}
-              </Text>
-            </TouchableOpacity>
-          )}
-          {!!pushMessage && <Text className="mt-2 text-xs text-amber-200">{pushMessage}</Text>}
-        </View>
+        )}
         <TouchableOpacity onPress={startTour} className="flex-row items-center px-4 py-4">
           <Ionicons name="help-circle-outline" size={20} color="#d1d5db" />
           <Text className="ml-3 flex-1 text-sm text-white">{t('replayTour')}</Text>

@@ -1,10 +1,17 @@
 {
   "cli": { "version": ">= 12.0.0", "appVersionSource": "local" },
   "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "environment": "preview",
+      "env": { "APP_VARIANT": "preview" }
+    },
     "production": {
       "android": { "buildType": "apk" },
       "autoIncrement": true,
-      "environment": "production"
+      "environment": "production",
+      "env": { "APP_VARIANT": "production" }
     }
   }
 }

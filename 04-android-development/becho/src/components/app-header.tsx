@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import { Modal, Platform, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, Modal, Platform, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppPreferences } from '../lib/app-preferences';
 import { isPlatformOwner, useAuth } from '../lib/auth-context';
@@ -9,6 +9,8 @@ import { useNotificationCenter } from '../lib/notification-center';
 import { usePlatformSettings } from '../lib/platform-settings';
 import { TourTarget, useAppTour } from '../lib/tour-context';
 import { AppText as Text } from './app-text';
+import { WithModalInsets } from './modal-insets';
+import { signOutSafely } from '../lib/session';
 
 const navigationItems = [
   { path: '/', translation: 'explore', icon: 'compass-outline' },
@@ -29,6 +31,14 @@ export function AppHeader() {
   const { startTour } = useAppTour();
   const [menuVisible, setMenuVisible] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const confirmSignOut = () => {
+    setMenuVisible(false);
+    Alert.alert(t('signOut'), 'You will need to sign in again to chat and manage your listings.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: t('signOut'), style: 'destructive', onPress: () => void signOutSafely(user?.id) },
+    ]);
+  };
   const canCreate = settings.allow_listings || isPlatformOwner(user);
   const showMenu = Platform.OS !== 'web' || width < 1024;
 
@@ -89,8 +99,12 @@ export function AppHeader() {
         visible={menuVisible && showMenu}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setMenuVisible(false)}
       >
+        <WithModalInsets>
+          {(insets) => (
         <View className="flex-1 flex-row bg-black/60">
           <View
             className="h-full border-r px-4 pb-6"
@@ -99,6 +113,7 @@ export function AppHeader() {
               backgroundColor: theme.surface,
               borderColor: theme.border,
               paddingTop: Math.max(insets.top, 0) + 20,
+              paddingBottom: Math.max(insets.bottom, 0) + 24,
             }}
           >
             <View className="mb-6 flex-row items-center justify-between">
@@ -195,6 +210,18 @@ export function AppHeader() {
                 {t('neighborhoodMarketplace')}
               </Text>
             </View>
+
+            {user && (
+              <TouchableOpacity
+                onPress={confirmSignOut}
+                className="mt-3 flex-row items-center rounded-xl border border-red-400/20 bg-red-400/10 px-3 py-3"
+                accessibilityRole="button"
+                accessibilityLabel={t('signOut')}
+              >
+                <Ionicons name="log-out-outline" size={20} color="#f87171" />
+                <Text className="ml-3 text-sm font-semibold text-red-300">{t('signOut')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
           <TouchableOpacity
             className="flex-1"
@@ -203,6 +230,8 @@ export function AppHeader() {
             accessibilityLabel={t('closeMenu')}
           />
         </View>
+          )}
+        </WithModalInsets>
       </Modal>
     </>
   );

@@ -495,25 +495,14 @@ export default function OrdersScreen() {
                   : t('activitySummary')}
             </Text>
           </View>
-          {tab === 'listings' && (
-            <TouchableOpacity
-              onPress={() => router.push('/(tabs)/post')}
-              className="flex-row items-center rounded-xl px-3 py-2.5"
-              style={{ backgroundColor: theme.primary }}
-              accessibilityRole="button"
-              accessibilityLabel={t('createListing')}
-            >
-              <Ionicons name="add" size={18} color="#052e16" />
-              <Text className="ml-1 text-xs font-bold text-[#052e16]">{t('newListing')}</Text>
-            </TouchableOpacity>
-          )}
         </View>
       </View>
+      <View className="flex-row items-center">
       <FlatList
         horizontal
         data={tabs}
         keyExtractor={(item) => item.key}
-        style={{ flexGrow: 0 }}
+        style={{ flex: 1 }}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, alignItems: 'center' }}
         renderItem={({ item }) => {
@@ -539,6 +528,20 @@ export default function OrdersScreen() {
           );
         }}
       />
+      {(tab === 'listings' || tab === 'archived') && (
+        // Fixed shortcut on the same row as the scrollable tabs, so it never scrolls out of view.
+        <TouchableOpacity
+          onPress={() => router.push('/(tabs)/post')}
+          className="mb-3 mr-4 flex-row items-center rounded-full px-3.5 py-2"
+          style={{ backgroundColor: theme.primary }}
+          accessibilityRole="button"
+          accessibilityLabel={t('createListing')}
+        >
+          <Ionicons name="add" size={16} color="#052e16" />
+          <Text className="ml-1 text-xs font-bold text-[#052e16]">{t('newListing')}</Text>
+        </TouchableOpacity>
+      )}
+      </View>
       {(tab === 'listings' || tab === 'archived') && (
         <View className="px-4 pb-3">
           <View className="mb-3 flex-row">
@@ -765,6 +768,8 @@ export default function OrdersScreen() {
         visible={reviewingDeal !== null}
         transparent
         animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
         onRequestClose={() => setReviewingDeal(null)}
       >
         <View className="flex-1 items-center justify-center bg-black/70 px-5">

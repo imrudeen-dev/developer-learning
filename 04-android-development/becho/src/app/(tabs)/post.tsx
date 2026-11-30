@@ -14,7 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
+import { MultiShotCamera, type CapturedShot } from '../../components/multi-shot-camera';
 import { isPlatformOwner, useAuth } from '../../lib/auth-context';
 import { BECHO_CATEGORIES } from '../../lib/constants';
 import { usePlatformSettings } from '../../lib/platform-settings';
@@ -28,10 +30,13 @@ interface SelectedPhoto {
 }
 
 const steps = ['Details', 'Photos & location', 'Review'];
+const MAX_PHOTOS = 5;
+const GRID_GAP = 10;
 
 export default function PostListingScreen() {
   const router = useRouter();
   const { user, profile } = useAuth();
+  const insets = useSafeAreaInsets();
   const { settings } = usePlatformSettings();
   const params = useLocalSearchParams<{
     title?: string;
@@ -51,6 +56,8 @@ export default function PostListingScreen() {
   const [locality, setLocality] = useState('');
   const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
   const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
   const [locating, setLocating] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -58,36 +65,76 @@ export default function PostListingScreen() {
     if (profile?.city) setCity(profile.city);
   }, [profile?.city]);
 
+  // Turns picker results into listing photos (shared by gallery, camera and recovery).
+  const addAssets = (assets: ImagePicker.ImagePickerAsset[]) => {
+    const selected = assets
+      .filter((asset): asset is ImagePicker.ImagePickerAsset & { base64: string } =>
+        Boolean(asset.base64)
+      )
+      .map((asset) => ({
+        uri: asset.uri,
+        base64: asset.base64,
+        mimeType: asset.mimeType || 'image/jpeg',
+      }));
+    if (selected.length === 0) {
+      Alert.alert('Photo not added', 'That photo could not be read. Please try another one.');
+      return;
+    }
+    setPhotos((current) => [...current, ...selected].slice(0, MAX_PHOTOS));
+  };
+
+  // Android can kill the app while the picker or camera is open (low memory). Expo keeps the
+  // result, and this hands it back when the screen mounts again.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let active = true;
+    ImagePicker.getPendingResultAsync()
+      .then((pending) => {
+        if (active && pending && 'assets' in pending && pending.assets) {
+          addAssets(pending.assets);
+        }
+      })
+      .catch((recoverError) => {
+        console.warn('[Becho] Could not recover the picked photo:', recoverError);
+      });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const pickPhotos = async () => {
-    if (photos.length >= 5) {
+    if (photos.length >= MAX_PHOTOS) {
       Alert.alert('Photo limit reached', 'Add up to five photos to show your item clearly.');
       return;
     }
+    try {
+      // Expo docs: no permission request is needed to open the image library on Android.
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: MAX_PHOTOS - photos.length,
+        quality: 0.6,
+        base64: true,
+      });
+      if (!result.canceled) addAssets(result.assets);
+    } catch (pickError) {
+      console.warn('[Becho] Could not open the photo library:', pickError);
+      Alert.alert('Could not open photos', 'Please try again, or take a photo with the camera.');
+    }
+  };
 
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Photo access needed', 'Allow photo library access to add listing photos.');
+  const openCamera = () => {
+    if (photos.length >= MAX_PHOTOS) {
+      Alert.alert('Photo limit reached', 'Add up to five photos to show your item clearly.');
       return;
     }
+    setCameraOpen(true);
+  };
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: true,
-      selectionLimit: 5 - photos.length,
-      quality: 0.75,
-      base64: true,
-    });
-
-    if (!result.canceled) {
-      const selected = result.assets
-        .filter((asset): asset is typeof asset & { base64: string } => Boolean(asset.base64))
-        .map((asset) => ({
-          uri: asset.uri,
-          base64: asset.base64,
-          mimeType: asset.mimeType || 'image/jpeg',
-        }));
-      setPhotos((current) => [...current, ...selected].slice(0, 5));
-    }
+  const handleCameraDone = (shots: CapturedShot[]) => {
+    setPhotos((current) => [...current, ...shots].slice(0, MAX_PHOTOS));
+    setCameraOpen(false);
   };
 
   const detectLocation = async () => {
@@ -234,7 +281,7 @@ export default function PostListingScreen() {
           : '';
       const hint =
         /bucket|storage|not found|row-level security|permission|policy/i.test(message)
-          ? '\n\nCheck that the listing-images storage bucket exists and RLS policies allow upload/insert on the becho-dev project.'
+          ? '\n\nCheck that the listing-images storage bucket exists and RLS policies allow upload/insert on the Supabase project this app build is connected to.'
           : /jwt|auth|session/i.test(message)
             ? '\n\nSign out and sign in again, then retry.'
             : '';
@@ -280,10 +327,17 @@ export default function PostListingScreen() {
     );
   }
 
+  // Gallery grid: 3 columns on phones, 4 on wider screens, sized from the measured width.
+  const gridColumns = gridWidth >= 520 ? 4 : 3;
+  const tileSize =
+    gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * (gridColumns - 1)) / gridColumns) : 96;
+
   return (
     <KeyboardAvoidingView
       className="flex-1 bg-[#0b0f19]"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // Edge-to-edge Android no longer resizes for the keyboard; offset = status bar + app header.
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : insets.top + 60}
     >
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36 }}
@@ -370,32 +424,68 @@ export default function PostListingScreen() {
           <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-sm font-bold text-white">Photos</Text>
-              <Text className="text-xs text-gray-500">{photos.length}/5</Text>
+              <Text className="text-xs text-gray-500">{photos.length}/{MAX_PHOTOS}</Text>
             </View>
             <Text className="mb-3 text-xs leading-5 text-gray-400">
               Add clear photos from different angles. The first photo is the cover.
             </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-6">
+            <View className="mb-3 flex-row" style={{ gap: 10 }}>
+              <TouchableOpacity
+                onPress={openCamera}
+                disabled={photos.length >= MAX_PHOTOS}
+                accessibilityRole="button"
+                accessibilityLabel="Open camera"
+                className="flex-1 flex-row items-center justify-center rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/5 py-4"
+                style={{ opacity: photos.length >= MAX_PHOTOS ? 0.5 : 1 }}
+              >
+                <Ionicons name="camera-outline" size={20} color={BECHO_COLORS.primary} />
+                <Text className="ml-2 text-sm font-semibold text-emerald-300">Camera</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void pickPhotos()}
-                className="mr-3 h-24 w-24 items-center justify-center rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/5"
+                disabled={photos.length >= MAX_PHOTOS}
+                accessibilityRole="button"
+                accessibilityLabel="Choose photos from gallery"
+                className="flex-1 flex-row items-center justify-center rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/5 py-4"
+                style={{ opacity: photos.length >= MAX_PHOTOS ? 0.5 : 1 }}
               >
-                <Ionicons name="camera-outline" size={24} color={BECHO_COLORS.primary} />
-                <Text className="mt-1 text-[10px] font-semibold text-emerald-300">Add photos</Text>
+                <Ionicons name="images-outline" size={20} color={BECHO_COLORS.primary} />
+                <Text className="ml-2 text-sm font-semibold text-emerald-300">Gallery</Text>
               </TouchableOpacity>
-              {photos.map((photo, index) => (
-                <View key={`${photo.uri}-${index}`} className="mr-3 h-24 w-24 overflow-hidden rounded-xl">
-                  <Image source={{ uri: photo.uri }} className="h-full w-full" resizeMode="cover" />
-                  <TouchableOpacity
-                    onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
-                    className="absolute right-1 top-1 h-6 w-6 items-center justify-center rounded-full bg-black/70"
-                    accessibilityLabel="Remove photo"
-                  >
-                    <Ionicons name="close" size={14} color="white" />
-                  </TouchableOpacity>
+            </View>
+
+            <View className="mb-6" onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
+              {photos.length === 0 ? (
+                <View className="items-center rounded-xl border border-white/10 bg-[#0f172a] py-8">
+                  <Ionicons name="image-outline" size={28} color={BECHO_COLORS.textMuted} />
+                  <Text className="mt-2 text-xs text-gray-500">No photos yet</Text>
                 </View>
-              ))}
-            </ScrollView>
+              ) : (
+                <View className="flex-row flex-wrap" style={{ gap: GRID_GAP }}>
+                  {photos.map((photo, index) => (
+                    <View
+                      key={`${photo.uri}-${index}`}
+                      className="overflow-hidden rounded-xl"
+                      style={{ width: tileSize, height: tileSize }}
+                    >
+                      <Image source={{ uri: photo.uri }} className="h-full w-full" resizeMode="cover" />
+                      {index === 0 && (
+                        <View className="absolute bottom-1 left-1 rounded-full bg-black/70 px-2 py-0.5">
+                          <Text className="text-[10px] font-bold text-white">Cover</Text>
+                        </View>
+                      )}
+                      <TouchableOpacity
+                        onPress={() => setPhotos((current) => current.filter((_, i) => i !== index))}
+                        className="absolute right-1 top-1 h-6 w-6 items-center justify-center rounded-full bg-black/70"
+                        accessibilityLabel="Remove photo"
+                      >
+                        <Ionicons name="close" size={14} color="white" />
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
 
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-sm font-bold text-white">Pickup location</Text>
@@ -491,6 +581,14 @@ export default function PostListingScreen() {
           )}
         </View>
       </ScrollView>
+      {cameraOpen && (
+        <MultiShotCamera
+          existingCount={photos.length}
+          maxPhotos={MAX_PHOTOS}
+          onDone={handleCameraDone}
+          onClose={() => setCameraOpen(false)}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

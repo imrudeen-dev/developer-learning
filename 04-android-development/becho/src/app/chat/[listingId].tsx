@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
 import { ChatLocationSharing } from '../../components/chat-location-sharing';
 import { useAppPreferences } from '../../lib/app-preferences';
@@ -39,6 +40,7 @@ export default function ChatThreadScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { theme, t } = useAppPreferences();
+  const insets = useSafeAreaInsets();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -273,8 +275,10 @@ export default function ChatThreadScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+      // Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both platforms.
+      // The offset is the status bar plus the global app header above this screen.
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : insets.top + 60}
     >
       {/* HEADER */}
       <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
@@ -371,7 +375,12 @@ export default function ChatThreadScreen() {
       <View
         style={[
           styles.composer,
-          { backgroundColor: theme.surface, borderTopColor: theme.border },
+          {
+            backgroundColor: theme.surface,
+            borderTopColor: theme.border,
+            // the footer is hidden on this screen, so keep the input clear of the navigation bar
+            paddingBottom: Math.max(insets.bottom, 0) + 10,
+          },
         ]}
       >
         <TextInput
