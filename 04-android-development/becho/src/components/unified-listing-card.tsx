@@ -1,11 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React from "react";
-import { Image, TouchableOpacity, View } from "react-native";
-import { useAppPreferences } from "../lib/app-preferences";
-import { formatListingPrice, formatTimeAgo, type Listing } from "../lib/listings";
-import type { ListingMetrics } from "../lib/marketplace";
-import { AppText as Text } from "./app-text";
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useRef } from 'react';
+import { Animated, Image, Pressable, TouchableOpacity, View } from 'react-native';
+import { useAppPreferences } from '../lib/app-preferences';
+import { formatListingPrice, formatTimeAgo, type Listing } from '../lib/listings';
+import type { ListingMetrics } from '../lib/marketplace';
+import { AppText as Text } from './app-text';
+
+export type ListingCardLayout = 'grid' | 'list' | 'compact';
 
 interface UnifiedListingCardProps {
   listing: Listing;
@@ -15,220 +17,173 @@ interface UnifiedListingCardProps {
   onToggleLike?: () => void;
   onToggleSave?: () => void;
   onOpenInsights?: () => void;
+  onChat?: () => void;
+  onShare?: () => void;
+  onAction?: () => void;
+  actionLabel?: string;
   badgeText?: string;
+  layout?: ListingCardLayout;
+  isOwner?: boolean;
 }
 
 export function UnifiedListingCard({
   listing,
   metrics,
-  isLiked,
-  isSaved,
+  isLiked = false,
+  isSaved = false,
   onToggleLike,
   onToggleSave,
   onOpenInsights,
+  onChat,
+  onShare,
+  onAction,
+  actionLabel,
   badgeText,
+  layout = 'grid',
+  isOwner = false,
 }: UnifiedListingCardProps) {
   const router = useRouter();
   const { theme } = useAppPreferences();
+  const scale = useRef(new Animated.Value(1)).current;
   const cover = listing.images?.[0];
+  const compact = layout === 'compact';
+  const horizontal = layout === 'list';
+  const imageHeight = compact ? 116 : horizontal ? 148 : 150;
+
+  const openListing = () => router.push(`/listing/${listing.id}`);
+  const animate = (toValue: number) => Animated.spring(scale, {
+    toValue,
+    useNativeDriver: true,
+    speed: 24,
+    bounciness: 4,
+  }).start();
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.88}
-      onPress={() => router.push(`/listing/${listing.id}`)}
+    <Animated.View
       style={{
-        backgroundColor: theme.surface,
-        borderColor: theme.border,
-        borderWidth: 1,
-        borderRadius: 22,
-        overflow: "hidden",
-        marginBottom: 14,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 16,
-        elevation: 5,
+        flex: horizontal ? undefined : 1,
+        width: compact ? 208 : horizontal ? '100%' : undefined,
+        marginRight: compact ? 12 : 0,
+        marginBottom: compact ? 0 : 14,
+        transform: [{ scale }],
       }}
     >
-      {/* Image Header with Floating Glass Badges */}
-      <View style={{ height: 178, backgroundColor: theme.background, position: "relative" }}>
-        {cover ? (
-          <Image source={{ uri: cover }} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-        ) : (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Ionicons name="image-outline" size={34} color={theme.muted} />
-          </View>
-        )}
-
-        {/* Top Row: For Sale Pill + Save/Like Shortcut Keys */}
-        <View
-          style={{
-            position: "absolute",
-            top: 10,
-            left: 10,
-            right: 10,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: listing.status === "SOLD" ? "#ef4444" : theme.primary,
-              paddingHorizontal: 10,
-              paddingVertical: 4,
-              borderRadius: 999,
-            }}
-          >
-            <Text style={{ color: listing.status === "SOLD" ? "#fff" : "#052e16", fontSize: 10, fontWeight: "900" }}>
-              {badgeText || (listing.status === "SOLD" ? "SOLD" : "FOR SALE")}
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {onToggleLike && (
-              <TouchableOpacity
-                onPress={onToggleLike}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: "rgba(9, 13, 22, 0.72)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.14)",
-                }}
-              >
-                <Ionicons name={isLiked ? "heart" : "heart-outline"} size={16} color={isLiked ? "#f43f5e" : "#fff"} />
-              </TouchableOpacity>
-            )}
-            {onToggleSave && (
-              <TouchableOpacity
-                onPress={onToggleSave}
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 17,
-                  backgroundColor: "rgba(9, 13, 22, 0.72)",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.14)",
-                }}
-              >
-                <Ionicons name={isSaved ? "bookmark" : "bookmark-outline"} size={16} color={isSaved ? theme.primary : "#fff"} />
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-
-        {/* Bottom Category & Verified Pill */}
-        <View
-          style={{
-            position: "absolute",
-            bottom: 10,
-            left: 10,
-            flexDirection: "row",
-            gap: 6,
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: "rgba(9, 13, 22, 0.78)",
-              paddingHorizontal: 9,
-              paddingVertical: 3,
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.12)",
-            }}
-          >
-            <Text style={{ color: "#e2e8f0", fontSize: 10, fontWeight: "700" }}>{listing.category}</Text>
+      <Pressable
+        onPress={openListing}
+        onPressIn={() => animate(0.985)}
+        onPressOut={() => animate(1)}
+        accessibilityRole="button"
+        accessibilityLabel={`View ${listing.title}`}
+        style={{
+          backgroundColor: theme.surface,
+          borderColor: theme.border,
+          borderWidth: 1,
+          borderRadius: 22,
+          overflow: 'hidden',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 7 },
+          shadowOpacity: theme.isLight ? 0.08 : 0.22,
+          shadowRadius: 14,
+          elevation: 4,
+          flexDirection: horizontal ? 'row' : 'column',
+        }}
+      >
+        <View style={{ height: imageHeight, width: horizontal ? 124 : '100%', backgroundColor: theme.background, position: 'relative' }}>
+          {cover ? (
+            <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          ) : (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="image-outline" size={30} color={theme.muted} />
+            </View>
+          )}
+          <View style={{ position: 'absolute', top: 9, left: 9 }}>
+            <View style={{ backgroundColor: listing.status === 'SOLD' ? '#b91c1c' : theme.primary, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 99 }}>
+              <Text style={{ color: listing.status === 'SOLD' ? '#fff' : '#052e16', fontSize: 9, fontWeight: '900' }}>
+                {badgeText || (listing.status === 'SOLD' ? 'SOLD' : 'FOR SALE')}
+              </Text>
+            </View>
           </View>
           {metrics?.is_verified && (
-            <View
-              style={{
-                backgroundColor: "rgba(34, 197, 94, 0.9)",
-                paddingHorizontal: 8,
-                paddingVertical: 3,
-                borderRadius: 999,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 3,
-              }}
-            >
-              <Ionicons name="shield-checkmark" size={11} color="#052e16" />
-              <Text style={{ color: "#052e16", fontSize: 10, fontWeight: "800" }}>Verified</Text>
+            <View style={{ position: 'absolute', bottom: 8, left: 8, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(5,46,22,0.9)', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4 }}>
+              <Ionicons name="shield-checkmark" size={11} color="#86efac" />
+              <Text style={{ color: '#bbf7d0', fontSize: 9, fontWeight: '800' }}>VERIFIED</Text>
+            </View>
+          )}
+          {(onToggleLike || onToggleSave) && (
+            <View style={{ position: 'absolute', top: 8, right: 8, flexDirection: 'row', gap: 6 }}>
+              {onToggleLike && (
+                <TouchableOpacity onPress={onToggleLike} accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike listing' : 'Like listing'} style={actionIconStyle}>
+                  <Ionicons name={isLiked ? 'heart' : 'heart-outline'} size={16} color={isLiked ? '#fb7185' : '#fff'} />
+                </TouchableOpacity>
+              )}
+              {onToggleSave && (
+                <TouchableOpacity onPress={onToggleSave} accessibilityRole="button" accessibilityLabel={isSaved ? 'Remove saved listing' : 'Save listing'} style={actionIconStyle}>
+                  <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={15} color={isSaved ? theme.primary : '#fff'} />
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </View>
-      </View>
 
-      {/* Card Body with Perfect Padding */}
-      <View style={{ padding: 14 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: theme.primary, fontSize: 18, fontWeight: "900" }}>
-            {formatListingPrice(listing)}
+        <View style={{ flex: 1, padding: compact ? 11 : 13, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <Text numberOfLines={1} style={{ color: theme.primary, fontSize: compact ? 15 : 17, fontWeight: '900', flex: 1 }}>
+              {formatListingPrice(listing)}
+            </Text>
+            {!compact && <Text style={{ color: theme.muted, fontSize: 9 }}>{formatTimeAgo(listing.created_at)}</Text>}
+          </View>
+          <Text numberOfLines={2} style={{ color: theme.text, fontSize: 13, lineHeight: 18, fontWeight: '800', marginTop: 5 }}>
+            {listing.title}
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 11 }}>{formatTimeAgo(listing.created_at)}</Text>
-        </View>
-
-        <Text
-          numberOfLines={1}
-          style={{ color: theme.text, fontSize: 15, fontWeight: "700", marginTop: 4 }}
-        >
-          {listing.title}
-        </Text>
-
-        <View style={{ flexDirection: "row", alignItems: "center", marginTop: 6 }}>
-          <Ionicons name="location-outline" size={13} color={theme.primary} />
-          <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 12, marginLeft: 4, flex: 1 }}>
-            {listing.locality ? `${listing.locality}, ${listing.city}` : listing.city}
-          </Text>
-        </View>
-
-        {/* Interactive Telemetry Strip (Opens Full Who/What/When/Where Breakdown) */}
-        <TouchableOpacity
-          onPress={onOpenInsights || (() => router.push(`/listing/${listing.id}`))}
-          style={{
-            marginTop: 12,
-            paddingTop: 10,
-            borderTopWidth: 1,
-            borderTopColor: theme.border,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Ionicons name="eye-outline" size={14} color={theme.primary} />
-              <Text style={{ color: theme.text, fontSize: 11, fontWeight: "700" }}>
-                {metrics?.view_count ?? 0}
-              </Text>
-            </View>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Ionicons name="heart" size={13} color="#f43f5e" />
-              <Text style={{ color: theme.text, fontSize: 11, fontWeight: "700" }}>
-                {metrics?.like_count ?? 0}
-              </Text>
-            </View>
-            {Boolean(metrics?.review_count) && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                <Ionicons name="star" size={13} color="#fbbf24" />
-                <Text style={{ color: theme.text, fontSize: 11, fontWeight: "700" }}>
-                  {metrics?.average_rating.toFixed(1)}
-                </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+            <Ionicons name="location-outline" size={12} color={theme.primary} />
+            <Text numberOfLines={1} style={{ color: theme.muted, fontSize: 10, marginLeft: 4, flex: 1 }}>
+              {listing.locality ? `${listing.locality}, ${listing.city}` : listing.city} · {listing.category}
+            </Text>
+          </View>
+          {!compact && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: theme.border, marginTop: 10, paddingTop: 9 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Ionicons name="eye-outline" size={13} color={theme.muted} />
+                  <Text style={{ color: theme.text, fontSize: 10, fontWeight: '700' }}>{metrics?.view_count ?? 0}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                  <Ionicons name="heart" size={12} color="#fb7185" />
+                  <Text style={{ color: theme.text, fontSize: 10, fontWeight: '700' }}>{metrics?.like_count ?? 0}</Text>
+                </View>
+                {Boolean(metrics?.review_count) && <Text style={{ color: theme.muted, fontSize: 10 }}>★ {metrics?.average_rating.toFixed(1)}</Text>}
               </View>
-            )}
-          </View>
-
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Text style={{ color: theme.primary, fontSize: 11, fontWeight: "700" }}>Activity Details</Text>
-            <Ionicons name="chevron-forward" size={13} color={theme.primary} />
-          </View>
-        </TouchableOpacity>
-      </View>
-    </TouchableOpacity>
+              <TouchableOpacity onPress={onOpenInsights || openListing} accessibilityRole="button" accessibilityLabel="View listing activity details">
+                <Text style={{ color: theme.primary, fontSize: 10, fontWeight: '800' }}>Details ›</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {(onChat || onShare || onAction) && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 10 }}>
+              {isOwner && listing.status === 'ACTIVE' && !onAction ? (
+                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingVertical: 8, backgroundColor: `${theme.primary}18` }}>
+                  <Text style={{ color: theme.primary, fontSize: 10, fontWeight: '800' }}>YOUR LISTING</Text>
+                </View>
+              ) : null}
+              {onChat && listing.status === 'ACTIVE' && <TouchableOpacity onPress={onChat} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, borderRadius: 10, paddingVertical: 8, backgroundColor: theme.primary }}><Ionicons name="chatbubble-ellipses-outline" size={13} color="#052e16" /><Text style={{ color: '#052e16', fontSize: 10, fontWeight: '900' }}>Chat</Text></TouchableOpacity>}
+              {onAction && <TouchableOpacity onPress={onAction} style={{ flex: 1, alignItems: 'center', borderRadius: 10, paddingVertical: 8, backgroundColor: theme.primary }}><Text style={{ color: '#052e16', fontSize: 10, fontWeight: '900' }}>{actionLabel || 'Open'}</Text></TouchableOpacity>}
+              {onShare && <TouchableOpacity onPress={onShare} accessibilityRole="button" accessibilityLabel="Share listing" style={{ width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.background }}><Ionicons name="share-social-outline" size={15} color={theme.text} /></TouchableOpacity>}
+            </View>
+          )}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
+
+const actionIconStyle = {
+  width: 32,
+  height: 32,
+  borderRadius: 16,
+  backgroundColor: 'rgba(9,13,22,0.78)',
+  alignItems: 'center' as const,
+  justifyContent: 'center' as const,
+  borderWidth: 1,
+  borderColor: 'rgba(255,255,255,0.14)',
+};

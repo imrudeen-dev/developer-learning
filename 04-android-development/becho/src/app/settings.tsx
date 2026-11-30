@@ -207,6 +207,16 @@ export default function SettingsScreen() {
           </View>
         </TourTarget>
 
+        <View className="mb-5 rounded-2xl border p-4" style={{ backgroundColor: theme.surface, borderColor: theme.border }}>
+          <View className="flex-row items-center">
+            <Ionicons name="eye-outline" size={18} color={theme.primary} />
+            <Text className="ml-2 text-sm font-bold text-white">Listing activity privacy</Text>
+          </View>
+          <Text className="mt-2 text-xs leading-5 text-gray-400">
+            When you view or like a listing while signed in, the listing owner may see your profile name and city in their listing activity. Your precise device location is not shown in this activity. Only the listing owner and authorized platform administrators can view these identities.
+          </Text>
+        </View>
+
         <TourTarget id="settings-appearance" style={{ width: '100%' }}>
           <View
             className="mb-5 rounded-3xl border p-5"

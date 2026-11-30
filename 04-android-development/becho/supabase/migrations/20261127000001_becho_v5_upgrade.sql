@@ -1,16 +1,10 @@
--- 1. Enforce strict Buy & Sell only (remove RENT)
-UPDATE public.listings SET listing_type = 'SELL', rent_period = NULL, security_deposit = 0 WHERE listing_type = 'RENT';
-UPDATE public.listings SET status = 'SOLD' WHERE status = 'RENTED';
-DELETE FROM public.platform_feature_flags WHERE setting_key = 'rentals_enabled';
-
-ALTER TABLE public.listings DROP CONSTRAINT IF EXISTS listings_listing_type_check;
-ALTER TABLE public.listings ADD CONSTRAINT listings_listing_type_check CHECK (listing_type = 'SELL');
-
-ALTER TABLE public.listings DROP CONSTRAINT IF EXISTS listings_rent_period_check;
-ALTER TABLE public.listings ADD CONSTRAINT listings_rent_period_check CHECK (rent_period IS NULL);
-
-ALTER TABLE public.listings DROP CONSTRAINT IF EXISTS listings_status_check;
-ALTER TABLE public.listings ADD CONSTRAINT listings_status_check CHECK (status = ANY (ARRAY['ACTIVE'::text, 'SOLD'::text]));
+-- 1. Buy & Sell-only experience.
+-- Preserve legacy RENT rows as-is; the app only queries SELL listings.
+-- New rental listings and conversions into RENT are rejected by the hardening
+-- migration. This avoids silently converting an old rental into a sale listing.
+INSERT INTO public.platform_feature_flags (setting_key, value)
+VALUES ('rentals_enabled', 'false'::jsonb)
+ON CONFLICT (setting_key) DO UPDATE SET value = EXCLUDED.value;
 
 -- 2. Super Admin User Moderation & Buyer/Seller Controls
 ALTER TABLE public.profiles
@@ -61,7 +55,11 @@ DECLARE
   v_likes jsonb;
 BEGIN
   SELECT seller_id INTO v_seller_id FROM public.listings WHERE id = p_listing_id;
-  v_is_owner := (auth.uid() = v_seller_id) OR coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_owner', false);
+  v_is_owner := coalesce(auth.uid() = v_seller_id, false) OR coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'platform_owner', false);
+
+  IF v_is_owner IS NOT TRUE THEN
+    RETURN jsonb_build_object('can_view_identities', false, 'views', '[]'::jsonb, 'likes', '[]'::jsonb);
+  END IF;
 
   SELECT coalesce(jsonb_agg(row_to_json(t)), '[]'::jsonb) INTO v_views
   FROM (

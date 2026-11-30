@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePathname, useRouter } from 'expo-router';
 import React from 'react';
-import { Platform, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, Platform, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './app-text';
 import { useAppPreferences } from '../lib/app-preferences';
 import { isPlatformOwner, useAuth } from '../lib/auth-context';
 import { usePlatformSettings } from '../lib/platform-settings';
 import { TourTarget } from '../lib/tour-context';
+import { signOutSafely } from '../lib/session';
 
 const SIDEBAR_WIDTH = 248;
 
@@ -35,6 +36,8 @@ export function DesktopSidebar() {
       style={{
         width: SIDEBAR_WIDTH,
         padding: 18,
+        height: '100%',
+        flexDirection: 'column',
         borderRightWidth: 1,
         borderRightColor: theme.border,
         backgroundColor: `${theme.surface}F2`,
@@ -99,6 +102,22 @@ export function DesktopSidebar() {
           <View key={item.path} className="w-full">{navigationButton}</View>
         );
       })}
+      <View style={{ flex: 1 }} />
+      {user && (
+        <TouchableOpacity
+          onPress={() => Alert.alert(t('signOut'), 'You will need to sign in again to manage your Becho account.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: t('signOut'), style: 'destructive', onPress: () => void signOutSafely(user.id) },
+          ])}
+          accessibilityRole="button"
+          accessibilityLabel={t('signOut')}
+          className="mt-4 min-h-11 flex-row items-center rounded-xl border px-3"
+          style={{ borderColor: 'rgba(248,113,113,0.25)', backgroundColor: 'rgba(248,113,113,0.08)' }}
+        >
+          <Ionicons name="log-out-outline" size={19} color="#f87171" />
+          <Text className="ml-3 text-sm font-semibold" style={{ color: '#fca5a5' }}>{t('signOut')}</Text>
+        </TouchableOpacity>
+      )}
     </View>
   );
 }

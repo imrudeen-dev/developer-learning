@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,6 +11,9 @@ import {
   View,
 } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
+import { UnifiedListingCard } from '../../components/unified-listing-card';
+import { ListingInsightsModal } from '../../components/listing-insights-modal';
+import { ScrollToTopButton } from '../../components/scroll-to-top-button';
 import { useAuth } from '../../lib/auth-context';
 import { useAppPreferences, type TranslationKey } from '../../lib/app-preferences';
 import { Listing, formatListingPrice, formatTimeAgo } from '../../lib/listings';
@@ -71,109 +74,24 @@ function ListingManagementCard({
   listing,
   metrics,
   onRelist,
+  onOpenInsights,
 }: {
   listing: Listing;
   metrics?: ListingMetrics;
   onRelist?: () => void;
+  onOpenInsights: () => void;
 }) {
-  const router = useRouter();
-  const { theme, t } = useAppPreferences();
-  const statusLabel =
-    listing.status === 'ACTIVE' ? t('active') : t('sold');
-
   return (
-    <View
-      className="mb-3 flex-row overflow-hidden rounded-2xl border"
-      style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-    >
-      <TouchableOpacity
-        onPress={() => router.push(`/listing/${listing.id}`)}
-        className="h-[184px] w-[116px] items-center justify-center"
-        style={{ backgroundColor: theme.background }}
-        accessibilityRole="button"
-        accessibilityLabel={`View ${listing.title}`}
-      >
-        {listing.images?.[0] ? (
-          <Image source={{ uri: listing.images[0] }} className="h-full w-full" resizeMode="cover" />
-        ) : (
-          <Ionicons name="image-outline" size={28} color="#6b7280" />
-        )}
-        <View className="absolute left-2 top-2 flex-row items-center rounded-full bg-black/70 px-2 py-1">
-          <Ionicons name="eye-outline" size={12} color="#fff" />
-          <Text className="ml-1 text-[10px] font-bold text-white">{metrics?.view_count ?? 0}</Text>
-        </View>
-      </TouchableOpacity>
-
-      <View className="flex-1 justify-between p-3">
-        <View>
-          <View className="mb-2 flex-row items-center justify-between">
-            <Text className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">
-              {t('forSale')}
-            </Text>
-            <View
-              className="rounded-full px-2 py-1"
-              style={{ backgroundColor: listing.status === 'ACTIVE' ? `${theme.primary}26` : '#374151' }}
-            >
-              <Text
-                className="text-[10px] font-bold"
-                style={{ color: listing.status === 'ACTIVE' ? theme.primary : '#d1d5db' }}
-              >
-                {statusLabel}
-              </Text>
-            </View>
-          </View>
-          <TouchableOpacity onPress={() => router.push(`/listing/${listing.id}`)}>
-            <Text className="text-sm font-bold leading-5 text-white" numberOfLines={2}>
-              {listing.title}
-            </Text>
-          </TouchableOpacity>
-          <Text className="mt-1 text-base font-extrabold" style={{ color: theme.primary }}>
-            {formatListingPrice(listing)}
-          </Text>
-          <View className="mt-1 flex-row items-center">
-            <Ionicons name="location-outline" size={13} color="#9ca3af" />
-            <Text className="ml-1 flex-1 text-[11px] text-gray-400" numberOfLines={1}>
-              {listing.locality ? `${listing.locality}, ` : ''}{listing.city}
-            </Text>
-          </View>
-        </View>
-
-        <View>
-          <View className="mb-2 flex-row items-center">
-            <Ionicons name="time-outline" size={12} color="#9ca3af" />
-            <Text className="ml-1 text-[10px] text-gray-500">
-              {t('posted')} {formatTimeAgo(listing.created_at)}
-            </Text>
-            <View className="ml-auto flex-row items-center">
-              <Ionicons name="heart-outline" size={13} color="#f87171" />
-              <Text className="ml-1 text-[10px] text-gray-400">{metrics?.like_count ?? 0}</Text>
-            </View>
-          </View>
-          <View className="flex-row">
-            <TouchableOpacity
-              onPress={() => router.push(`/listing/${listing.id}`)}
-              className="flex-1 items-center rounded-lg py-2"
-              style={{ backgroundColor: theme.primary }}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${listing.title}`}
-            >
-              <Text className="text-[11px] font-bold text-[#052e16]">{t('viewListing')}</Text>
-            </TouchableOpacity>
-            {onRelist && (
-              <TouchableOpacity
-                onPress={onRelist}
-                className="ml-2 items-center rounded-lg border px-3 py-2"
-                style={{ borderColor: theme.border }}
-                accessibilityRole="button"
-                accessibilityLabel={`Relist ${listing.title}`}
-              >
-                <Text className="text-[11px] font-semibold text-gray-200">{t('relist')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </View>
-      </View>
-    </View>
+    <UnifiedListingCard
+      listing={listing}
+      metrics={metrics}
+      layout="list"
+      isOwner
+      badgeText={listing.status === 'ACTIVE' ? 'ACTIVE · FOR SALE' : 'SOLD'}
+      onOpenInsights={onOpenInsights}
+      onAction={onRelist}
+      actionLabel={onRelist ? 'Relist item' : undefined}
+    />
   );
 }
 
@@ -197,6 +115,9 @@ export default function OrdersScreen() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [insightsListing, setInsightsListing] = useState<Listing | null>(null);
+  const [scrollToTopVisible, setScrollToTopVisible] = useState(false);
+  const activityListRef = useRef<FlatList<ActivityEntry> | null>(null);
   const tabs = useMemo(
     () => TABS.map((item) => ({ ...item, label: t(item.translationKey) })),
     [t]
@@ -595,6 +516,9 @@ export default function OrdersScreen() {
         </View>
       ) : (
         <FlatList
+          ref={activityListRef}
+          onScroll={(event) => setScrollToTopVisible(event.nativeEvent.contentOffset.y > 520)}
+          scrollEventThrottle={16}
           data={visibleEntries}
           keyExtractor={(item) => item.key}
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 }}
@@ -611,6 +535,7 @@ export default function OrdersScreen() {
                 listing={item.listing}
                 metrics={listingMetrics.get(item.listing.id)}
                 onRelist={item.action === 'resell' ? () => resell(item.listing) : undefined}
+                onOpenInsights={() => setInsightsListing(item.listing)}
               />
             ) : (
             <View
@@ -764,6 +689,17 @@ export default function OrdersScreen() {
           }
         />
       )}
+      <ScrollToTopButton
+        visible={scrollToTopVisible && !loading}
+        onPress={() => activityListRef.current?.scrollToOffset({ offset: 0, animated: true })}
+      />
+      <ListingInsightsModal
+        visible={Boolean(insightsListing)}
+        onClose={() => setInsightsListing(null)}
+        listingId={insightsListing?.id ?? ''}
+        listingTitle={insightsListing?.title ?? ''}
+        metrics={insightsListing ? listingMetrics.get(insightsListing.id) ?? null : null}
+      />
       <Modal
         visible={reviewingDeal !== null}
         transparent

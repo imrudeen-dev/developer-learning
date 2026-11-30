@@ -5,7 +5,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Modal,
   RefreshControl,
   ScrollView,
@@ -17,6 +16,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
 import { WithModalInsets } from '../../components/modal-insets';
+import { UnifiedListingCard } from '../../components/unified-listing-card';
+import { ListingInsightsModal } from '../../components/listing-insights-modal';
+import { ScrollToTopButton } from '../../components/scroll-to-top-button';
 import { useAppPreferences, type TranslationKey } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { BECHO_CATEGORIES } from '../../lib/constants';
@@ -101,6 +103,9 @@ export default function HomeScreen() {
   const [gridView, setGridView] = useState(true);
   const [announcement, setAnnouncement] = useState<FeedAnnouncement | null>(null);
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
+  const [insightsListing, setInsightsListing] = useState<Listing | null>(null);
+  const [scrollToTopVisible, setScrollToTopVisible] = useState(false);
+  const feedRef = useRef<FlatList<ListingWithMetrics> | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
@@ -490,147 +495,21 @@ export default function HomeScreen() {
 
   const renderCard = (listing: Listing, compact = false) => {
     const itemMetrics = metrics.get(listing.id);
-    const imageUri = listing.images?.[0];
-    const isSaved = savedIds.has(listing.id);
-    const isLiked = likedIds.has(listing.id);
     const isOwner = user?.id === listing.seller_id;
-
     return (
-      <View
-        key={listing.id}
-        className={`overflow-hidden rounded-2xl border ${
-          compact ? 'mr-3 w-52' : gridView ? 'mb-3 flex-1' : 'mb-3 flex-row'
-        }`}
-        style={{ backgroundColor: theme.surface, borderColor: theme.border }}
-      >
-        <TouchableOpacity
-          activeOpacity={0.9}
-          accessibilityRole="button"
-          accessibilityLabel={`View ${listing.title}`}
-          onPress={() => router.push(`/listing/${listing.id}`)}
-        >
-          <View className={`${compact ? 'h-28' : gridView ? 'h-36' : 'h-28 w-28'} bg-[#1f2937]`}>
-            {imageUri ? (
-              <Image source={{ uri: imageUri }} className="h-full w-full" resizeMode="cover" />
-            ) : (
-              <View className="h-full w-full items-center justify-center">
-                <Ionicons name="image-outline" size={30} color={BECHO_COLORS.textMuted} />
-              </View>
-            )}
-            <View className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-1">
-              <Text className="text-[10px] font-bold text-white">
-                {listing.status === 'SOLD' ? t('sold') : t('forSale')}
-              </Text>
-            </View>
-            {itemMetrics?.is_verified && (
-              <View className="absolute bottom-2 left-2 flex-row items-center rounded-full bg-emerald-500 px-2 py-1">
-                <Ionicons name="checkmark-circle" size={12} color="#052e16" />
-                <Text className="ml-1 text-[10px] font-bold text-[#052e16]">{t('verified')}</Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        <View className={`flex-1 p-3 ${!gridView && !compact ? 'justify-center' : ''}`}>
-          <View className="flex-row items-start justify-between">
-            <Text className="flex-1 text-base font-extrabold" style={{ color: theme.primary }} numberOfLines={1}>
-              {formatListingPrice(listing)}
-            </Text>
-            <TouchableOpacity
-              onPress={() => void toggleSave(listing.id)}
-              accessibilityRole="button"
-              accessibilityLabel={isSaved ? 'Remove from saved listings' : 'Save listing'}
-              hitSlop={8}
-            >
-              <Ionicons
-                name={isSaved ? 'bookmark' : 'bookmark-outline'}
-                size={19}
-                color={isSaved ? BECHO_COLORS.primary : BECHO_COLORS.textMuted}
-              />
-            </TouchableOpacity>
-          </View>
-          <TouchableOpacity onPress={() => router.push(`/listing/${listing.id}`)}>
-            <Text className="mt-1 text-sm font-semibold text-white" numberOfLines={2}>
-              {listing.title}
-            </Text>
-            <Text className="mt-1 text-xs text-gray-400" numberOfLines={1}>
-              {listing.locality ? `${listing.locality}, ` : ''}{listing.city} · {listing.category}
-            </Text>
-          </TouchableOpacity>
-
-          <View className="mt-3 flex-row items-center justify-between border-t border-white/10 pt-2">
-            <View className="flex-row items-center">
-              <TouchableOpacity
-                onPress={() => void toggleLike(listing.id)}
-                accessibilityRole="button"
-                accessibilityLabel={isLiked ? 'Unlike listing' : 'Like listing'}
-                hitSlop={8}
-              >
-                <Ionicons
-                  name={isLiked ? 'heart' : 'heart-outline'}
-                  size={17}
-                  color={isLiked ? '#f87171' : BECHO_COLORS.textMuted}
-                />
-              </TouchableOpacity>
-              <Text className="ml-1 mr-3 text-[11px] text-gray-400">
-                {itemMetrics?.like_count ?? 0}
-              </Text>
-              <Ionicons name="eye-outline" size={15} color={BECHO_COLORS.textMuted} />
-              <Text className="ml-1 text-[11px] text-gray-400">
-                {itemMetrics?.view_count ?? 0}
-              </Text>
-            </View>
-            <View className="flex-row items-center">
-              {itemMetrics?.review_count ? (
-                <>
-                  <Ionicons name="star" size={13} color="#fbbf24" />
-                  <Text className="ml-1 text-[11px] text-gray-300">
-                    {itemMetrics.average_rating.toFixed(1)}
-                  </Text>
-                </>
-              ) : (
-                <Text className="text-[10px] text-gray-500">{formatTimeAgo(listing.created_at)}</Text>
-              )}
-            </View>
-          </View>
-          {!compact && (
-            <View className="mt-2 flex-row">
-              {settings.chat_enabled && listing.status === 'ACTIVE' && !isOwner && (
-                <TouchableOpacity
-                  onPress={() => openChat(listing)}
-                  className="mr-2 flex-1 flex-row items-center justify-center rounded-lg bg-emerald-500 py-2"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Chat about ${listing.title}`}
-                >
-                  <Ionicons name="chatbubble-ellipses-outline" size={15} color="#052e16" />
-                  <Text className="ml-1 text-xs font-bold text-[#052e16]">Chat</Text>
-                </TouchableOpacity>
-              )}
-              {isOwner && listing.status === 'ACTIVE' && (
-                <View className="mr-2 flex-1 flex-row items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 py-2">
-                  <Ionicons name="storefront-outline" size={14} color={BECHO_COLORS.primary} />
-                  <Text className="ml-1 text-xs font-semibold text-emerald-300">Your listing</Text>
-                </View>
-              )}
-              {listing.status !== 'ACTIVE' && (
-                <View className="mr-2 flex-1 items-center justify-center rounded-lg bg-[#1f2937] py-2">
-                  <Text className="text-xs font-semibold text-gray-400">
-                    {listing.status === 'SOLD' ? 'Sold' : 'No longer available'}
-                  </Text>
-                </View>
-              )}
-              <TouchableOpacity
-                onPress={() => void shareListing(listing)}
-                className="items-center justify-center rounded-lg bg-[#1f2937] px-3"
-                accessibilityRole="button"
-                accessibilityLabel={`Share ${listing.title}`}
-              >
-                <Ionicons name="share-social-outline" size={16} color="#d1d5db" />
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
+      <UnifiedListingCard
+        listing={listing}
+        metrics={itemMetrics}
+        isLiked={likedIds.has(listing.id)}
+        isSaved={savedIds.has(listing.id)}
+        onToggleLike={() => void toggleLike(listing.id)}
+        onToggleSave={() => void toggleSave(listing.id)}
+        onOpenInsights={isOwner ? () => setInsightsListing(listing) : undefined}
+        onChat={!compact && settings.chat_enabled && listing.status === 'ACTIVE' && !isOwner ? () => openChat(listing) : undefined}
+        onShare={!compact ? () => void shareListing(listing) : undefined}
+        isOwner={isOwner}
+        layout={compact ? 'compact' : gridView ? 'grid' : 'list'}
+      />
     );
   };
 
@@ -873,6 +752,9 @@ export default function HomeScreen() {
         </View>
       ) : (
         <FlatList
+          ref={feedRef}
+          onScroll={(event) => setScrollToTopVisible(event.nativeEvent.contentOffset.y > 650)}
+          scrollEventThrottle={16}
           key={gridView ? 'grid' : 'list'}
           data={displayListings}
           keyExtractor={(item) => item.id}
@@ -900,6 +782,17 @@ export default function HomeScreen() {
         />
       )}
 
+      <ScrollToTopButton
+        visible={scrollToTopVisible}
+        onPress={() => feedRef.current?.scrollToOffset({ offset: 0, animated: true })}
+      />
+      <ListingInsightsModal
+        visible={Boolean(insightsListing)}
+        onClose={() => setInsightsListing(null)}
+        listingId={insightsListing?.id ?? ''}
+        listingTitle={insightsListing?.title ?? ''}
+        metrics={insightsListing ? metrics.get(insightsListing.id) ?? null : null}
+      />
       <Modal
         visible={showFilters}
         transparent
