@@ -277,7 +277,7 @@ export default function ChatThreadScreen() {
       style={[styles.screen, { backgroundColor: theme.background }]}
       // Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both platforms.
       // The offset is the status bar plus the global app header above this screen.
-      behavior="padding"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : insets.top + 60}
     >
       {/* HEADER */}
@@ -323,6 +323,7 @@ export default function ChatThreadScreen() {
       ) : (
         <FlatList
           ref={listRef}
+          automaticallyAdjustKeyboardInsets
           data={messages}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.messageList}

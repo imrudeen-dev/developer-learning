@@ -14,11 +14,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   KeyboardAvoidingView,
+  Platform,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
 import { WithModalInsets } from '../../components/modal-insets';
+import { ScrollToTopButton } from '../../components/scroll-to-top-button';
 import { useAppPreferences } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { formatListingPrice, formatTimeAgo, Listing } from '../../lib/listings';
@@ -53,7 +55,7 @@ function getDistanceKm(
 }
 
 export default function ListingDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, openOffer } = useLocalSearchParams<{ id: string; openOffer?: string }>();
   const router = useRouter();
   const { user } = useAuth();
   const { theme, t } = useAppPreferences();
@@ -76,10 +78,23 @@ export default function ListingDetailScreen() {
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
   const [distanceError, setDistanceError] = useState('');
   const [checkingDistance, setCheckingDistance] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const listingScrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     translationRef.current = t;
   }, [t]);
+
+  useEffect(() => {
+    setShowScrollTop(false);
+    listingScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [id]);
+
+  useEffect(() => {
+    if (listing && openOffer === '1' && listing.status === 'ACTIVE' && listing.seller_id !== user?.id && settings.offers_enabled) {
+      setOfferVisible(true);
+    }
+  }, [listing, openOffer, user?.id, settings.offers_enabled]);
 
   useEffect(() => {
     if (!id) return;
@@ -421,7 +436,13 @@ export default function ListingDetailScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={listingScrollRef}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.scrollContent}
+        onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+        scrollEventThrottle={16}
+      >
         {/* PHOTO CAROUSEL */}
         <View style={styles.carouselWrap}>
           {listing.images && listing.images.length > 0 ? (
@@ -569,6 +590,8 @@ export default function ListingDetailScreen() {
         </View>
       </ScrollView>
 
+      <ScrollToTopButton visible={showScrollTop} bottom={100} onPress={() => listingScrollRef.current?.scrollTo({ y: 0, animated: true })} />
+
       {/* BOTTOM ACTION BAR */}
       <View
         style={[
@@ -629,7 +652,7 @@ export default function ListingDetailScreen() {
       >
         <WithModalInsets>
           {(insets) => (
-        <KeyboardAvoidingView style={styles.modalScrim} behavior="padding">
+        <KeyboardAvoidingView style={styles.modalScrim} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
           <TouchableOpacity style={{ flex: 1 }} onPress={() => setOfferVisible(false)} />
           <View
             style={[

@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, TouchableOpacity, View } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/app-text';
+import { ScrollToTopButton } from '../components/scroll-to-top-button';
 import {
   APP_THEMES,
   useAppPreferences,
@@ -30,6 +31,8 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const settingsScrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     setName(profile?.full_name ?? '');
@@ -85,7 +88,12 @@ export default function SettingsScreen() {
   };
 
   return (
+    <View className="flex-1" style={{ backgroundColor: theme.background }}>
     <ScrollView
+      ref={settingsScrollRef}
+      automaticallyAdjustKeyboardInsets
+      onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+      scrollEventThrottle={16}
       className="flex-1"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 36, alignItems: 'center' }}
@@ -108,7 +116,7 @@ export default function SettingsScreen() {
           >
             <View className="mb-4 flex-row items-center">
               <View
-                className="mr-3 h-10 w-10 items-center justify-center rounded-2xl"
+                className="mr-3 h-10 w-10 items-center justify-center rounded-xl"
                 style={{ backgroundColor: `${theme.primary}24` }}
               >
                 <Ionicons name="person-outline" size={20} color={theme.primary} />
@@ -207,16 +215,6 @@ export default function SettingsScreen() {
           </View>
         </TourTarget>
 
-        <View className="mb-5 rounded-2xl border p-4" style={{ backgroundColor: theme.surface, borderColor: theme.border }}>
-          <View className="flex-row items-center">
-            <Ionicons name="eye-outline" size={18} color={theme.primary} />
-            <Text className="ml-2 text-sm font-bold text-white">Listing activity privacy</Text>
-          </View>
-          <Text className="mt-2 text-xs leading-5 text-gray-400">
-            When you view or like a listing while signed in, the listing owner may see your profile name and city in their listing activity. Your precise device location is not shown in this activity. Only the listing owner and authorized platform administrators can view these identities.
-          </Text>
-        </View>
-
         <TourTarget id="settings-appearance" style={{ width: '100%' }}>
           <View
             className="mb-5 rounded-3xl border p-5"
@@ -228,7 +226,7 @@ export default function SettingsScreen() {
           >
             <View className="mb-4 flex-row items-center">
               <View
-                className="mr-3 h-10 w-10 items-center justify-center rounded-2xl"
+                className="mr-3 h-10 w-10 items-center justify-center rounded-xl"
                 style={{ backgroundColor: `${theme.primary}24` }}
               >
                 <Ionicons name="color-palette-outline" size={20} color={theme.primary} />
@@ -291,5 +289,7 @@ export default function SettingsScreen() {
         </TourTarget>
       </View>
     </ScrollView>
+    <ScrollToTopButton visible={showScrollTop} onPress={() => settingsScrollRef.current?.scrollTo({ y: 0, animated: true })} />
+    </View>
   );
 }

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../components/app-text';
+import { ScrollToTopButton } from '../components/scroll-to-top-button';
 import { isPlatformOwner, useAuth } from '../lib/auth-context';
 import { supabase } from '../lib/supabase';
 import { BECHO_COLORS } from '../lib/theme';
@@ -58,6 +59,8 @@ export default function AdminControlPanel() {
   const { user } = useAuth();
   const [flags, setFlags] = useState<PlatformFlag[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const adminScrollRef = useRef<ScrollView>(null);
   const [savingKey, setSavingKey] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>([]);
@@ -330,7 +333,7 @@ export default function AdminControlPanel() {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/profile');
           }}
-          className="mt-5 rounded-xl bg-[#1f2937] px-5 py-3"
+          className="mt-5 rounded-xl bg-[#18232D] px-5 py-3"
         >
           <Text className="font-semibold text-white">Go back</Text>
         </TouchableOpacity>
@@ -340,13 +343,13 @@ export default function AdminControlPanel() {
 
   return (
     <View className="flex-1 bg-[#0b0f19]">
-      <View className="flex-row items-center border-b border-white/10 bg-[#111827] px-4 py-4">
+      <View className="flex-row items-center border-b border-[#27343D] bg-[#121B23] px-4 py-4">
         <TouchableOpacity
           onPress={() => {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/profile');
           }}
-          className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-[#1f2937]"
+          className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-[#18232D]"
           accessibilityLabel="Close platform controls"
         >
           <Ionicons name="arrow-back" size={19} color="white" />
@@ -358,8 +361,14 @@ export default function AdminControlPanel() {
         <Ionicons name="shield-checkmark" size={21} color={BECHO_COLORS.primary} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }}>
-        <View className="mb-4 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+      <ScrollView
+        ref={adminScrollRef}
+        automaticallyAdjustKeyboardInsets
+        onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+      >
+        <View className="mb-4 rounded-xl border border-[#7FA99A]/20 bg-[#7FA99A]/5 p-4">
           <Text className="font-bold text-emerald-200">Protected controls</Text>
           <Text className="mt-1 text-xs leading-5 text-gray-300">
             Owner-only settings are stored in Supabase and shared across users.
@@ -380,7 +389,7 @@ export default function AdminControlPanel() {
           flags.map((flag) => (
             <View
               key={flag.key}
-              className="mb-3 flex-row items-center rounded-2xl border border-white/10 bg-[#111827] p-4"
+              className="mb-3 flex-row items-center rounded-xl border border-[#27343D] bg-[#121B23] p-4"
             >
               <View className="mr-3 flex-1">
                 <Text className="font-bold text-white">{flag.title}</Text>
@@ -405,14 +414,14 @@ export default function AdminControlPanel() {
         <Text className="mb-3 text-xs leading-5 text-gray-400">
           Published notices appear on the Explore feed and update live.
         </Text>
-        <View className="mb-4 rounded-2xl border border-white/10 bg-[#111827] p-4">
+        <View className="mb-4 rounded-xl border border-[#27343D] bg-[#121B23] p-4">
           <TextInput
             value={announcementTitle}
             onChangeText={setAnnouncementTitle}
             placeholder="Announcement title"
             placeholderTextColor="#6b7280"
             maxLength={120}
-            className="mb-3 rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+            className="mb-3 rounded-xl border border-[#27343D] bg-[#18232D] px-3 py-3 text-white"
           />
           <TextInput
             value={announcementBody}
@@ -421,7 +430,7 @@ export default function AdminControlPanel() {
             placeholderTextColor="#6b7280"
             maxLength={1000}
             multiline
-            className="mb-3 min-h-20 rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+            className="mb-3 min-h-20 rounded-xl border border-[#27343D] bg-[#18232D] px-3 py-3 text-white"
           />
           <View className="mb-3 flex-row">
             {(['info', 'success', 'warning', 'urgent'] as const).map((severity) => (
@@ -429,14 +438,14 @@ export default function AdminControlPanel() {
                 key={severity}
                 onPress={() => setAnnouncementSeverity(severity)}
                 className={`mr-2 rounded-full px-3 py-2 ${
-                  announcementSeverity === severity ? 'bg-emerald-500/20' : 'bg-[#1f2937]'
+                  announcementSeverity === severity ? 'bg-[#7FA99A]/20' : 'bg-[#18232D]'
                 }`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: announcementSeverity === severity }}
               >
                 <Text
                   className={`text-xs font-semibold capitalize ${
-                    announcementSeverity === severity ? 'text-emerald-300' : 'text-gray-400'
+                    announcementSeverity === severity ? 'text-[#A7C8BC]' : 'text-gray-400'
                   }`}
                 >
                   {severity}
@@ -447,10 +456,10 @@ export default function AdminControlPanel() {
           <TouchableOpacity
             onPress={() => void publishAnnouncement()}
             disabled={savingAnnouncement}
-            className="min-h-11 flex-row items-center justify-center rounded-xl bg-emerald-500"
+            className="min-h-11 flex-row items-center justify-center rounded-xl bg-[#7FA99A]"
           >
             {savingAnnouncement && <ActivityIndicator size="small" color="#052e16" />}
-            <Text className={`font-bold text-[#052e16] ${savingAnnouncement ? 'ml-2' : ''}`}>
+            <Text className={`font-bold text-[#0B1713] ${savingAnnouncement ? 'ml-2' : ''}`}>
               {savingAnnouncement ? 'Publishing…' : 'Publish announcement'}
             </Text>
           </TouchableOpacity>
@@ -458,7 +467,7 @@ export default function AdminControlPanel() {
         {announcements.map((announcement) => (
           <View
             key={announcement.id}
-            className="mb-2 flex-row items-center rounded-xl border border-white/10 bg-[#111827] p-3"
+            className="mb-2 flex-row items-center rounded-xl border border-[#27343D] bg-[#121B23] p-3"
           >
             <View className="mr-3 flex-1">
               <Text className="font-semibold text-white">{announcement.title}</Text>
@@ -481,16 +490,16 @@ export default function AdminControlPanel() {
           Review recent listings from every seller and control their availability.
         </Text>
         {listings.length === 0 ? (
-          <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
+          <View className="rounded-xl border border-[#27343D] bg-[#121B23] p-4">
             <Text className="text-sm text-gray-400">No listings have been published yet.</Text>
           </View>
         ) : (
           listings.map((listing) => (
             <View
               key={listing.id}
-              className="mb-2 flex-row items-center rounded-xl border border-white/10 bg-[#111827] p-3"
+              className="mb-2 flex-row items-center rounded-xl border border-[#27343D] bg-[#121B23] p-3"
             >
-              <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#7FA99A]/10">
                 <Ionicons
                   name="pricetag-outline"
                   size={18}
@@ -509,7 +518,7 @@ export default function AdminControlPanel() {
                 <TouchableOpacity
                   onPress={() => void updateListingStatus(listing)}
                   className={`rounded-lg px-3 py-2 ${
-                    listing.status === 'ACTIVE' ? 'bg-amber-400/10' : 'bg-emerald-500/10'
+                    listing.status === 'ACTIVE' ? 'bg-amber-400/10' : 'bg-[#7FA99A]/10'
                   }`}
                   accessibilityRole="button"
                   accessibilityLabel={`${listing.status === 'ACTIVE' ? 'Mark unavailable' : 'Reactivate'} ${listing.title}`}
@@ -530,7 +539,7 @@ export default function AdminControlPanel() {
           <TouchableOpacity
             onPress={() => void loadMoreListings()}
             disabled={loadingMoreListings}
-            className="mb-3 min-h-11 flex-row items-center justify-center rounded-xl bg-[#1f2937]"
+            className="mb-3 min-h-11 flex-row items-center justify-center rounded-xl bg-[#18232D]"
           >
             {loadingMoreListings && <ActivityIndicator size="small" color={BECHO_COLORS.primary} />}
             <Text className={`font-semibold text-white ${loadingMoreListings ? 'ml-2' : ''}`}>
@@ -544,35 +553,36 @@ export default function AdminControlPanel() {
           Review seller requests before granting a verified badge.
         </Text>
         {verificationRequests.length === 0 ? (
-          <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
+          <View className="rounded-xl border border-[#27343D] bg-[#121B23] p-4">
             <Text className="text-sm text-gray-400">No pending verification requests.</Text>
           </View>
         ) : (
           verificationRequests.map((request) => (
             <View
               key={request.user_id}
-              className="mb-3 rounded-2xl border border-white/10 bg-[#111827] p-4"
+              className="mb-3 rounded-xl border border-[#27343D] bg-[#121B23] p-4"
             >
               <Text className="font-bold text-white">{request.full_name}</Text>
               <Text className="mt-1 text-xs text-gray-400">{request.city}</Text>
               <View className="mt-3 flex-row">
                 <TouchableOpacity
                   onPress={() => void reviewSeller(request.user_id, 'rejected')}
-                  className="mr-2 flex-1 items-center rounded-lg bg-[#1f2937] py-2.5"
+                  className="mr-2 flex-1 items-center rounded-lg bg-[#18232D] py-2.5"
                 >
                   <Text className="text-xs font-semibold text-gray-300">Decline</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => void reviewSeller(request.user_id, 'verified')}
-                  className="flex-1 items-center rounded-lg bg-emerald-500 py-2.5"
+                  className="flex-1 items-center rounded-lg bg-[#7FA99A] py-2.5"
                 >
-                  <Text className="text-xs font-bold text-[#052e16]">Verify seller</Text>
+                  <Text className="text-xs font-bold text-[#0B1713]">Verify seller</Text>
                 </TouchableOpacity>
               </View>
             </View>
           ))
         )}
       </ScrollView>
+      <ScrollToTopButton visible={showScrollTop} onPress={() => adminScrollRef.current?.scrollTo({ y: 0, animated: true })} />
     </View>
   );
 }

@@ -1,14 +1,14 @@
 export const BECHO_COLORS = {
-  bg: '#0B1120',
-  surface: '#111827',
-  surfaceElevated: '#1E293B',
-  border: '#1F2937',
-  primary: '#22C55E',      // Brand accent (emerald green)
-  primaryMuted: '#14532D',
-  sellBadge: '#F59E0B',    // Amber for Buy/Sell listings
-  text: '#F8FAFC',
-  textMuted: '#94A3B8',
-  danger: '#EF4444',
+  bg: '#0B1117',
+  surface: '#121B23',
+  surfaceElevated: '#18232D',
+  border: '#27343D',
+  primary: '#7FA99A',
+  primaryMuted: '#28483F',
+  sellBadge: '#C6A46A',
+  text: '#F2F5F3',
+  textMuted: '#9AA8A2',
+  danger: '#D97780',
 } as const;
 
 export type ListingType = 'SELL';

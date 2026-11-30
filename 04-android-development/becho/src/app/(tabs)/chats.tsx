@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, TouchableOpacity, View } from 'react-native';
 import { AppText as Text } from '../../components/app-text';
+import { ScrollToTopButton } from '../../components/scroll-to-top-button';
 import { useAppPreferences } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { formatTimeAgo } from '../../lib/listings';
@@ -31,6 +32,8 @@ export default function ChatsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const listRef = useRef<FlatList<ThreadSummary>>(null);
 
   const loadThreads = useCallback(async (refresh = false) => {
     if (!user) {
@@ -144,7 +147,7 @@ export default function ChatsScreen() {
           className="mt-5 rounded-xl px-5 py-3"
           style={{ backgroundColor: theme.primary }}
         >
-          <Text className="font-bold text-[#052e16]">{t('signIn')}</Text>
+          <Text className="font-bold text-[#0B1713]">{t('signIn')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -155,11 +158,11 @@ export default function ChatsScreen() {
       <View className="px-4 pb-4 pt-4">
         <Text className="text-2xl font-extrabold text-white">{t('messages')}</Text>
         <Text className="mt-1 text-sm text-gray-400">{t('keepConversations')}</Text>
-        <View className="mt-4 flex-row rounded-xl p-1" style={{ backgroundColor: theme.surface }}>
+        <View className="mt-5 flex-row rounded-lg border p-1" style={{ backgroundColor: theme.surface }}>
           {(['all', 'buying', 'selling'] as const).map((item) => (
             <TouchableOpacity
               key={item}
-              onPress={() => setFilter(item)}
+              onPress={() => { setFilter(item); setShowScrollTop(false); listRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
               className="mr-1 flex-1 items-center rounded-lg py-2"
               style={{ backgroundColor: filter === item ? theme.border : 'transparent' }}
               accessibilityRole="button"
@@ -185,9 +188,13 @@ export default function ChatsScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          automaticallyAdjustKeyboardInsets
           data={visibleThreads}
           keyExtractor={(item) => item.key}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 }}
+          onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -203,12 +210,12 @@ export default function ChatsScreen() {
                   params: { listingId: item.listingId, peerId: item.peerId, title: item.listingTitle },
                 })
               }
-              className="mb-3 flex-row items-center rounded-2xl border p-3"
+              className="mb-3 flex-row items-center rounded-xl border p-3"
               style={{ backgroundColor: theme.surface, borderColor: theme.border }}
               accessibilityRole="button"
               accessibilityLabel={`Chat with ${item.peerName} about ${item.listingTitle}`}
             >
-              <View className="mr-3 h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: `${theme.primary}1A` }}>
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-lg" style={{ backgroundColor: `${theme.primary}1A` }}>
                 <Text className="text-base font-bold" style={{ color: theme.primary }}>
                   {item.peerName.charAt(0).toUpperCase()}
                 </Text>
@@ -218,10 +225,10 @@ export default function ChatsScreen() {
                   <Text className="flex-1 font-bold text-white" numberOfLines={1}>{item.peerName}</Text>
                   <Text className="ml-2 text-[10px] text-gray-500">{formatTimeAgo(item.lastAt)}</Text>
                 </View>
-                <Text className="mt-1 text-xs font-semibold" style={{ color: theme.primary }} numberOfLines={1}>
+                <Text className="mt-1 text-[11px] font-semibold" style={{ color: theme.primary }} numberOfLines={1}>
                   {item.listingTitle} · {t(item.direction)}
                 </Text>
-                <Text className="mt-1 text-xs text-gray-400" numberOfLines={1}>{item.lastMessage}</Text>
+                <Text className="mt-1 text-[11px] text-gray-400" numberOfLines={1}>{item.lastMessage}</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
             </TouchableOpacity>
@@ -237,6 +244,7 @@ export default function ChatsScreen() {
           }
         />
       )}
+      <ScrollToTopButton visible={showScrollTop} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />
     </View>
   );
 }

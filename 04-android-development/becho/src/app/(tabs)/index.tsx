@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   Share,
@@ -16,13 +19,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
 import { WithModalInsets } from '../../components/modal-insets';
-import { UnifiedListingCard } from '../../components/unified-listing-card';
-import { ListingInsightsModal } from '../../components/listing-insights-modal';
 import { ScrollToTopButton } from '../../components/scroll-to-top-button';
+import { PremiumListingCard } from '../../components/premium-listing-card';
 import { useAppPreferences, type TranslationKey } from '../../lib/app-preferences';
 import { useAuth } from '../../lib/auth-context';
 import { BECHO_CATEGORIES } from '../../lib/constants';
-import { formatListingPrice, formatTimeAgo, Listing } from '../../lib/listings';
+import { formatListingPrice, Listing } from '../../lib/listings';
 import {
   getLikedListingIds,
   getListingMetrics,
@@ -74,7 +76,7 @@ interface FeedAnnouncement {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { theme, t } = useAppPreferences();
   const insets = useSafeAreaInsets();
   const { settings, error: settingsError } = usePlatformSettings();
@@ -97,20 +99,38 @@ export default function HomeScreen() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [showAllCategories, setShowAllCategories] = useState(false);
-  const [showMorePopular, setShowMorePopular] = useState(false);
-  const [showMoreRecommended, setShowMoreRecommended] = useState(false);
-  const [showMoreSold, setShowMoreSold] = useState(false);
+  const [selectedCollection, setSelectedCollection] = useState<'popular' | 'recommended' | 'sold' | null>(null);
+  const [collectionListings, setCollectionListings] = useState<Listing[]>([]);
+  const [collectionMetrics, setCollectionMetrics] = useState<Map<string, ListingMetrics>>(new Map());
+  const [collectionHasMore, setCollectionHasMore] = useState(false);
+  const [collectionLoading, setCollectionLoading] = useState(false);
+  const [collectionError, setCollectionError] = useState('');
+  const collectionPageRef = useRef(0);
+  const collectionLoadingRef = useRef(false);
+  const collectionHasMoreRef = useRef(false);
+  const collectionMetricsRef = useRef(new Map<string, ListingMetrics>());
+  const collectionGenerationRef = useRef(0);
+  const [hasMoreListings, setHasMoreListings] = useState(true);
+  const [loadingMoreListings, setLoadingMoreListings] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const feedRef = useRef<FlatList<ListingWithMetrics>>(null);
+  const pageRef = useRef(1);
+  const loadingMoreRef = useRef(false);
+  const fetchGenerationRef = useRef(0);
+  const PAGE_SIZE = 30;
   const [gridView, setGridView] = useState(true);
   const [announcement, setAnnouncement] = useState<FeedAnnouncement | null>(null);
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
-  const [insightsListing, setInsightsListing] = useState<Listing | null>(null);
-  const [scrollToTopVisible, setScrollToTopVisible] = useState(false);
-  const feedRef = useRef<FlatList<ListingWithMetrics> | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  useEffect(() => {
+    setShowScrollTop(false);
+    feedRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [selectedCategory, debouncedQuery, minPrice, maxPrice, cityFilter, sortOrder, verifiedOnly]);
 
   useEffect(() => {
     let active = true;
@@ -171,6 +191,7 @@ export default function HomeScreen() {
 
   const fetchListings = useCallback(
     async (refresh = false) => {
+      const generation = ++fetchGenerationRef.current;
       if (refresh) setRefreshing(true);
       else setLoading(true);
       setErrorMessage('');
@@ -185,8 +206,8 @@ export default function HomeScreen() {
           )
           .eq('status', 'ACTIVE')
           .eq('listing_type', 'SELL') // buy & sell only; hides any legacy rental rows
-          .order('created_at', { ascending: false })
-          .limit(100);
+          .order(sortOrder === 'newest' ? 'created_at' : 'price', { ascending: sortOrder === 'price_asc' })
+          .range(0, PAGE_SIZE - 1);
 
         let soldQuery = supabase
           .from('listings')
@@ -197,8 +218,8 @@ export default function HomeScreen() {
           )
           .eq('status', 'SOLD')
           .eq('listing_type', 'SELL')
-          .order('created_at', { ascending: false })
-          .limit(12);
+          .order(sortOrder === 'newest' ? 'created_at' : 'price', { ascending: sortOrder === 'price_asc' })
+          .range(0, 11);
 
         if (selectedCategory !== 'All') {
           query = query.eq('category', selectedCategory);
@@ -216,27 +237,25 @@ export default function HomeScreen() {
           query = query.ilike('city', `%${cityFilter.trim()}%`);
           soldQuery = soldQuery.ilike('city', `%${cityFilter.trim()}%`);
         }
+        const safeSearch = debouncedQuery.trim().replace(/[(),]/g, ' ').replace(/\s+/g, ' ');
+        if (safeSearch) {
+          const expression = `title.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,city.ilike.%${safeSearch}%`;
+          query = query.or(expression);
+          soldQuery = soldQuery.or(expression);
+        }
 
         const [activeResult, soldResult] = await Promise.all([query, soldQuery]);
+        if (generation !== fetchGenerationRef.current) return;
         if (activeResult.error) throw activeResult.error;
         if (soldResult.error) {
           console.error('[Becho] Could not load sold listings:', soldResult.error);
           setFeatureMessage('Recently sold listings are unavailable with the current database policies.');
         }
 
-        const search = debouncedQuery.toLocaleLowerCase();
-        const rows = ((activeResult.data ?? []) as unknown as Listing[]).filter((listing) => {
-          if (!search) return true;
-          return `${listing.title} ${listing.description ?? ''} ${listing.category}`
-            .toLocaleLowerCase()
-            .includes(search);
-        });
-        const soldRows = ((soldResult.data ?? []) as unknown as Listing[]).filter((listing) => {
-          if (!search) return true;
-          return `${listing.title} ${listing.description ?? ''} ${listing.category}`
-            .toLocaleLowerCase()
-            .includes(search);
-        });
+        const rows = (activeResult.data ?? []) as unknown as Listing[];
+        const soldRows = (soldResult.data ?? []) as unknown as Listing[];
+        pageRef.current = 1;
+        setHasMoreListings(rows.length === PAGE_SIZE);
         setListings(rows);
         setSoldListings(soldRows);
 
@@ -245,11 +264,12 @@ export default function HomeScreen() {
             ...rows.map((listing) => listing.id),
             ...soldRows.map((listing) => listing.id),
           ]);
+          if (generation !== fetchGenerationRef.current) return;
           setMetrics(nextMetrics);
           if (!soldResult.error) setFeatureMessage('');
         } catch (metricsError) {
           console.error('[Becho] Could not load listing metrics:', metricsError);
-          setFeatureMessage('Likes, views, and seller ratings need the latest database migration.');
+          // Optional engagement metrics must never block browsing or create noisy notices.
         }
       } catch (loadError) {
         console.error('[Becho] Failed to load marketplace listings:', loadError);
@@ -263,12 +283,165 @@ export default function HomeScreen() {
           detail ? `${t('listingsLoadError')} — ${detail}` : t('listingsLoadError')
         );
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (generation === fetchGenerationRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [selectedCategory, minPrice, maxPrice, cityFilter, debouncedQuery, t]
+    [selectedCategory, minPrice, maxPrice, cityFilter, debouncedQuery, sortOrder, t]
   );
+
+  const fetchMoreListings = useCallback(async () => {
+    if (!hasMoreListings || loadingMoreRef.current || loading || refreshing) return;
+    loadingMoreRef.current = true;
+    const generation = fetchGenerationRef.current;
+    setLoadingMoreListings(true);
+    try {
+      const from = pageRef.current * PAGE_SIZE;
+      let query = supabase
+        .from('listings')
+        .select(`id, seller_id, title, description, category, price, city, locality, latitude, longitude, images, status, created_at, profiles:seller_id (full_name, city)`)
+        .eq('status', 'ACTIVE')
+        .eq('listing_type', 'SELL')
+        .order(sortOrder === 'newest' ? 'created_at' : 'price', { ascending: sortOrder === 'price_asc' })
+        .range(from, from + PAGE_SIZE - 1);
+      if (selectedCategory !== 'All') query = query.eq('category', selectedCategory);
+      if (minPrice.trim()) query = query.gte('price', Number(minPrice));
+      if (maxPrice.trim()) query = query.lte('price', Number(maxPrice));
+      if (cityFilter.trim()) query = query.ilike('city', `%${cityFilter.trim()}%`);
+      const safeSearch = debouncedQuery.trim().replace(/[(),]/g, ' ').replace(/\s+/g, ' ');
+      if (safeSearch) query = query.or(`title.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,city.ilike.%${safeSearch}%`);
+      const { data, error } = await query;
+      if (generation !== fetchGenerationRef.current) return;
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as Listing[];
+      setListings((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...rows.filter((item) => !known.has(item.id))];
+      });
+      pageRef.current += 1;
+      setHasMoreListings(rows.length === PAGE_SIZE);
+      if (rows.length) {
+        const nextMetrics = await getListingMetrics(rows.map((item) => item.id));
+        if (generation !== fetchGenerationRef.current) return;
+        setMetrics((current) => new Map([...current, ...nextMetrics]));
+      }
+    } catch (error) {
+      console.error('[Becho] Could not load more listings:', error);
+      setErrorMessage('More listings could not be loaded. Scroll again to retry.');
+    } finally {
+      if (generation === fetchGenerationRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMoreListings(false);
+      } else {
+        loadingMoreRef.current = false;
+        setLoadingMoreListings(false);
+      }
+    }
+  }, [hasMoreListings, loading, refreshing, selectedCategory, minPrice, maxPrice, cityFilter, debouncedQuery, sortOrder]);
+
+
+
+  const fetchCollectionPage = useCallback(async (reset = false) => {
+    const collection = selectedCollection;
+    if (!collection) return;
+    if (collectionLoadingRef.current && !reset) return;
+    if (!reset && !collectionHasMoreRef.current) return;
+
+    if (reset) {
+      collectionGenerationRef.current += 1;
+      collectionPageRef.current = 0;
+      setCollectionListings([]);
+      setCollectionError('');
+      collectionMetricsRef.current = new Map();
+      collectionHasMoreRef.current = true;
+      setCollectionMetrics(new Map());
+      setCollectionHasMore(true);
+    }
+    const generation = collectionGenerationRef.current;
+    const page = reset ? 0 : collectionPageRef.current;
+    const from = page * PAGE_SIZE;
+    collectionLoadingRef.current = true;
+    setCollectionLoading(true);
+    setCollectionError('');
+
+    try {
+      let query = supabase
+        .from('listings')
+        .select(`id, seller_id, title, description, category, price, city, locality, latitude, longitude, images, status, created_at, profiles:seller_id (full_name, city)`)
+        .eq('listing_type', 'SELL')
+        .eq('status', collection === 'sold' ? 'SOLD' : 'ACTIVE')
+        .order(sortOrder === 'newest' ? 'created_at' : 'price', { ascending: sortOrder === 'price_asc' })
+        .range(from, from + PAGE_SIZE - 1);
+      if (selectedCategory !== 'All') query = query.eq('category', selectedCategory);
+      if (minPrice.trim()) query = query.gte('price', Number(minPrice));
+      if (maxPrice.trim()) query = query.lte('price', Number(maxPrice));
+      if (cityFilter.trim()) query = query.ilike('city', `%${cityFilter.trim()}%`);
+      const safeSearch = debouncedQuery.trim().replace(/[(),]/g, ' ').replace(/\s+/g, ' ');
+      if (safeSearch) query = query.or(`title.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%,category.ilike.%${safeSearch}%,city.ilike.%${safeSearch}%`);
+
+      const { data, error } = await query;
+      if (generation !== collectionGenerationRef.current) return;
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as Listing[];
+      let nextMetrics = new Map(collectionMetricsRef.current);
+      if (rows.length) {
+        try {
+          const loadedMetrics = await getListingMetrics(rows.map((item) => item.id));
+          if (generation !== collectionGenerationRef.current) return;
+          nextMetrics = new Map(reset ? [] : collectionMetricsRef.current);
+          for (const [id, value] of loadedMetrics) nextMetrics.set(id, value);
+          collectionMetricsRef.current = nextMetrics;
+          setCollectionMetrics(nextMetrics);
+        } catch (metricsError) {
+          console.warn('[Becho] Collection engagement metrics are temporarily unavailable:', metricsError);
+        }
+      }
+
+      setCollectionListings((current) => {
+        const combined = reset ? rows : [...current, ...rows.filter((row) => !current.some((existing) => existing.id === row.id))];
+        const visible = verifiedOnly ? combined.filter((item) => nextMetrics.get(item.id)?.is_verified) : combined;
+        if (collection === 'popular') {
+          return [...visible].sort((a, b) => (nextMetrics.get(b.id)?.like_count ?? 0) - (nextMetrics.get(a.id)?.like_count ?? 0) || (nextMetrics.get(b.id)?.view_count ?? 0) - (nextMetrics.get(a.id)?.view_count ?? 0));
+        }
+        if (collection === 'recommended') {
+          return [...visible].sort((a, b) => {
+            const aMetric = nextMetrics.get(a.id);
+            const bMetric = nextMetrics.get(b.id);
+            const aScore = (aMetric?.average_rating ?? 0) * 10 + (aMetric?.like_count ?? 0) * 0.5 + (aMetric?.view_count ?? 0) * 0.1;
+            const bScore = (bMetric?.average_rating ?? 0) * 10 + (bMetric?.like_count ?? 0) * 0.5 + (bMetric?.view_count ?? 0) * 0.1;
+            return bScore - aScore;
+          });
+        }
+        return visible;
+      });
+      collectionPageRef.current = page + 1;
+      collectionHasMoreRef.current = rows.length === PAGE_SIZE;
+      setCollectionHasMore(rows.length === PAGE_SIZE);
+    } catch (collectionError) {
+      console.error('[Becho] Could not load this collection:', collectionError);
+      collectionHasMoreRef.current = false;
+      setCollectionHasMore(false);
+      setCollectionError('This section could not be loaded. Tap to retry.');
+    } finally {
+      if (generation === collectionGenerationRef.current) {
+        collectionLoadingRef.current = false;
+        setCollectionLoading(false);
+      }
+    }
+  }, [selectedCollection, selectedCategory, minPrice, maxPrice, cityFilter, debouncedQuery, sortOrder, verifiedOnly]);
+
+  useEffect(() => {
+    if (!selectedCollection) {
+      collectionGenerationRef.current += 1;
+      collectionLoadingRef.current = false;
+      collectionHasMoreRef.current = false;
+      setCollectionLoading(false);
+      return;
+    }
+    void fetchCollectionPage(true);
+  }, [selectedCollection, fetchCollectionPage]);
 
   useFocusEffect(
     useCallback(() => {
@@ -455,6 +628,8 @@ export default function HomeScreen() {
         if (updated) next.set(listingId, updated);
         return next;
       });
+      setCollectionMetrics((current) => new Map([...current, ...updatedMetrics]));
+      collectionMetricsRef.current = new Map([...collectionMetricsRef.current, ...updatedMetrics]);
     } catch (likeError) {
       console.error('[Becho] Could not update listing like:', likeError);
       setFeatureMessage('Could not update your like. Check that the database migration is applied.');
@@ -493,22 +668,27 @@ export default function HomeScreen() {
     });
   };
 
-  const renderCard = (listing: Listing, compact = false) => {
-    const itemMetrics = metrics.get(listing.id);
+  const renderCard = (listing: Listing, compact = false, metricsOverride?: ListingMetrics) => {
+    const itemMetrics = metricsOverride ?? metrics.get(listing.id);
     const isOwner = user?.id === listing.seller_id;
+    const canContact = settings.chat_enabled && listing.status === 'ACTIVE' && !isOwner;
+    const canOffer = settings.offers_enabled && listing.status === 'ACTIVE' && !isOwner;
     return (
-      <UnifiedListingCard
+      <PremiumListingCard
+        key={listing.id}
         listing={listing}
         metrics={itemMetrics}
+        layout={compact ? 'compact' : gridView ? 'grid' : 'list'}
         isLiked={likedIds.has(listing.id)}
         isSaved={savedIds.has(listing.id)}
-        onToggleLike={() => void toggleLike(listing.id)}
-        onToggleSave={() => void toggleSave(listing.id)}
-        onOpenInsights={isOwner ? () => setInsightsListing(listing) : undefined}
-        onChat={!compact && settings.chat_enabled && listing.status === 'ACTIVE' && !isOwner ? () => openChat(listing) : undefined}
+        showMetrics={!compact}
+        onPress={() => router.push(`/listing/${listing.id}`)}
+        onLike={() => void toggleLike(listing.id)}
+        onSave={() => void toggleSave(listing.id)}
+        onChat={!compact && canContact ? () => openChat(listing) : undefined}
+        onOffer={!compact && canOffer ? () => router.push({ pathname: '/listing/[id]', params: { id: listing.id, openOffer: '1' } }) : undefined}
+        onManage={!compact && isOwner && listing.status === 'ACTIVE' ? () => router.push({ pathname: '/orders', params: { tab: 'listings' } }) : undefined}
         onShare={!compact ? () => void shareListing(listing) : undefined}
-        isOwner={isOwner}
-        layout={compact ? 'compact' : gridView ? 'grid' : 'list'}
       />
     );
   };
@@ -537,10 +717,10 @@ export default function HomeScreen() {
   const header = (
     <View className="pb-3">
       {announcement && announcement.id !== dismissedAnnouncementId && (
-        <View className={`mx-4 mb-3 flex-row items-start rounded-2xl border p-3 ${announcementTone}`}>
+        <View className={`mx-4 mb-3 flex-row items-start rounded-xl border p-3 ${announcementTone}`}>
           <Ionicons name={announcementIcon} size={19} color={announcementColor} />
           <View className="mx-2 flex-1">
-            <Text className="text-sm font-bold text-white">{announcement.title}</Text>
+            <Text className="text-base font-bold tracking-tight text-white">{announcement.title}</Text>
             <Text className="mt-1 text-xs leading-5 text-gray-200">{announcement.body}</Text>
           </View>
           <TouchableOpacity
@@ -554,9 +734,42 @@ export default function HomeScreen() {
         </View>
       )}
 
+      <View className="mx-4 mb-3 overflow-hidden rounded-xl border" style={{ borderColor: theme.border }}>
+        <LinearGradient
+          colors={[theme.surface, theme.surface, theme.surface]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ paddingHorizontal: 18, paddingVertical: 18, borderLeftWidth: 3, borderLeftColor: theme.primary }}
+        >
+          <Text className="text-[10px] font-extrabold uppercase tracking-[1.5px]" style={{ color: theme.primary }}>
+            {user ? t('yourMarketplace') : t('localMarketplace')}
+          </Text>
+          <View className="mt-1 flex-row items-center justify-between">
+            <View className="flex-1 pr-3">
+              <Text className="text-xl font-extrabold tracking-tight text-white" numberOfLines={1}>
+                {user ? `${t('welcomeBack')}${profile?.full_name ? `, ${profile.full_name.split(/\s+/)[0]}` : ''}` : t('findSomethingWorthKeeping')}
+              </Text>
+              <Text className="mt-1 text-[12px] leading-5 text-gray-400">
+                {user ? t('yourMarketplaceSubtitle') : t('discoverNeighborhoodFinds')}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => router.push(user ? '/(tabs)/orders' : '/(tabs)/profile')}
+              className="flex-row items-center rounded-md border px-3 py-2"
+              style={{ backgroundColor: `${theme.primary}10`, borderColor: `${theme.primary}48` }}
+              accessibilityRole="button"
+              accessibilityLabel={user ? t('activity') : t('signIn')}
+            >
+              <Text className="text-[11px] font-extrabold" style={{ color: theme.primary }}>{user ? 'Activity' : 'Sign in'}</Text>
+              <Ionicons name="arrow-forward" size={13} color={theme.primary} style={{ marginLeft: 5 }} />
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
+      </View>
+
       <TourTarget id="home-search" style={{ marginHorizontal: 16 }}>
         <View
-          className="flex-row items-center rounded-xl border px-3"
+          className="flex-row items-center rounded-lg border px-3"
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
         >
           <Ionicons name="search-outline" size={19} color={BECHO_COLORS.textMuted} />
@@ -565,7 +778,7 @@ export default function HomeScreen() {
             onChangeText={setSearchQuery}
             placeholder={t('searchListings')}
             placeholderTextColor={BECHO_COLORS.textMuted}
-            className="h-12 flex-1 px-3 text-sm text-white"
+            className="h-[50px] flex-1 px-3 text-sm text-white"
             returnKeyType="search"
             accessibilityLabel="Search listings"
           />
@@ -580,8 +793,8 @@ export default function HomeScreen() {
       <View className="mt-3 flex-row px-4">
         <View className="flex-1" />
         <TouchableOpacity
-          onPress={() => setGridView((current) => !current)}
-          className="h-9 w-9 items-center justify-center rounded-full bg-[#1f2937]"
+          onPress={() => { setGridView((current) => !current); setShowScrollTop(false); }}
+          className="h-9 w-9 items-center justify-center rounded-lg border bg-[#18232D]"
           accessibilityRole="button"
           accessibilityLabel={gridView ? 'Switch to list view' : 'Switch to grid view'}
         >
@@ -591,9 +804,9 @@ export default function HomeScreen() {
 
       <TourTarget id="home-categories" style={{ width: '100%' }}>
         <View className="mt-4 flex-row items-center justify-between px-4">
-          <Text className="text-sm font-bold text-white">{t('browseCategories')}</Text>
+          <Text className="text-base font-bold tracking-tight text-white">{t('browseCategories')}</Text>
           <TouchableOpacity onPress={() => setShowAllCategories((current) => !current)}>
-            <Text className="text-xs font-semibold text-emerald-400">
+            <Text className="text-xs font-semibold text-[#8DB6A7]">
               {showAllCategories ? t('showLess') : t('showAll')}
             </Text>
           </TouchableOpacity>
@@ -610,8 +823,8 @@ export default function HomeScreen() {
             return (
               <View key={key} className="w-1/4 p-1">
                 <TouchableOpacity
-                  onPress={() => setSelectedCategory(key)}
-                  className="min-h-[76px] items-center justify-center rounded-2xl border px-1.5 py-2"
+                  onPress={() => { setSelectedCategory(key); setShowScrollTop(false); feedRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
+                  className="min-h-[66px] items-center justify-center rounded-lg border px-1.5 py-2"
                   style={{
                     backgroundColor: active ? `${theme.primary}1A` : theme.surface,
                     borderColor: active ? theme.primary : theme.border,
@@ -638,17 +851,17 @@ export default function HomeScreen() {
         <View className="mt-4">
           <View className="mb-2 flex-row items-center justify-between px-4">
             <View>
-              <Text className="text-sm font-bold text-white">{t('popularNearYou')}</Text>
-              <Text className="mt-0.5 text-[11px] text-gray-500">{t('mostLiked')}</Text>
+              <Text className="text-base font-bold tracking-tight text-white">{t('popularNearYou')}</Text>
+              <Text className="mt-1 text-xs text-gray-500">{t('mostLiked')}</Text>
             </View>
-            <TouchableOpacity onPress={() => setShowMorePopular((current) => !current)}>
-              <Text className="text-xs font-semibold text-emerald-400">
-                {showMorePopular ? t('showLess') : t('showMore')}
+            <TouchableOpacity onPress={() => setSelectedCollection('popular')}>
+              <Text className="text-xs font-semibold text-[#8DB6A7]">
+                {t('showMore')}
               </Text>
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingLeft: 16 }}>
-            {popularListings.slice(0, showMorePopular ? 8 : 4).map((listing) =>
+            {popularListings.slice(0, 4).map((listing) =>
               renderCard(listing, true)
             )}
           </ScrollView>
@@ -660,16 +873,16 @@ export default function HomeScreen() {
           <View className="mb-2 flex-row items-center justify-between px-4">
             <View>
               <Text className="text-sm font-bold text-white">{t('recommended')}</Text>
-              <Text className="mt-0.5 text-[11px] text-gray-500">{t('wellLiked')}</Text>
+              <Text className="mt-1 text-xs text-gray-500">{t('wellLiked')}</Text>
             </View>
-            <TouchableOpacity onPress={() => setShowMoreRecommended((current) => !current)}>
+            <TouchableOpacity onPress={() => setSelectedCollection('recommended')}>
               <Text className="text-xs font-semibold" style={{ color: theme.primary }}>
-                {showMoreRecommended ? t('showLess') : t('showMore')}
+                {t('showMore')}
               </Text>
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingLeft: 16 }}>
-            {recommendedListings.slice(0, showMoreRecommended ? 8 : 3).map((listing) =>
+            {recommendedListings.slice(0, 3).map((listing) =>
               renderCard(listing, true)
             )}
           </ScrollView>
@@ -681,16 +894,16 @@ export default function HomeScreen() {
           <View className="mb-2 flex-row items-center justify-between px-4">
             <View>
               <Text className="text-sm font-bold text-white">{t('recentlySold')}</Text>
-              <Text className="mt-0.5 text-[11px] text-gray-500">{t('popularFinds')}</Text>
+              <Text className="mt-1 text-xs text-gray-500">{t('popularFinds')}</Text>
             </View>
-            <TouchableOpacity onPress={() => setShowMoreSold((current) => !current)}>
+            <TouchableOpacity onPress={() => setSelectedCollection('sold')}>
               <Text className="text-xs font-semibold" style={{ color: theme.primary }}>
-                {showMoreSold ? t('showLess') : t('showMore')}
+                {t('showMore')}
               </Text>
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingLeft: 16 }}>
-            {soldListings.slice(0, showMoreSold ? 12 : 3).map((listing) =>
+            {soldListings.slice(0, 3).map((listing) =>
               renderCard(listing, true)
             )}
           </ScrollView>
@@ -712,7 +925,7 @@ export default function HomeScreen() {
         </View>
         <TouchableOpacity
           onPress={() => setShowFilters(true)}
-          className="flex-row items-center rounded-full bg-[#1f2937] px-3 py-2"
+          className="flex-row items-center rounded-full bg-[#18232D] px-3 py-2"
           accessibilityRole="button"
           accessibilityLabel={t('filters')}
         >
@@ -753,16 +966,20 @@ export default function HomeScreen() {
       ) : (
         <FlatList
           ref={feedRef}
-          onScroll={(event) => setScrollToTopVisible(event.nativeEvent.contentOffset.y > 650)}
-          scrollEventThrottle={16}
+          automaticallyAdjustKeyboardInsets
           key={gridView ? 'grid' : 'list'}
           data={displayListings}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => renderCard(item)}
           numColumns={gridView ? 2 : 1}
           columnWrapperStyle={gridView ? { justifyContent: 'space-between', paddingHorizontal: 16 } : undefined}
-          contentContainerStyle={{ paddingBottom: 28 }}
+          contentContainerStyle={{ paddingBottom: 36 }}
           ListHeaderComponent={header}
+          onEndReached={() => void fetchMoreListings()}
+          onEndReachedThreshold={0.55}
+          onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+          scrollEventThrottle={16}
+          ListFooterComponent={loadingMoreListings ? <View className="py-5"><ActivityIndicator color={theme.primary} /></View> : null}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -782,17 +999,47 @@ export default function HomeScreen() {
         />
       )}
 
-      <ScrollToTopButton
-        visible={scrollToTopVisible}
-        onPress={() => feedRef.current?.scrollToOffset({ offset: 0, animated: true })}
-      />
-      <ListingInsightsModal
-        visible={Boolean(insightsListing)}
-        onClose={() => setInsightsListing(null)}
-        listingId={insightsListing?.id ?? ''}
-        listingTitle={insightsListing?.title ?? ''}
-        metrics={insightsListing ? metrics.get(insightsListing.id) ?? null : null}
-      />
+      <ScrollToTopButton visible={showScrollTop} onPress={() => feedRef.current?.scrollToOffset({ offset: 0, animated: true })} />
+
+      <Modal
+        visible={selectedCollection !== null}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setSelectedCollection(null)}
+      >
+        <View className="flex-1" style={{ backgroundColor: theme.background, paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 8) }}>
+          <View className="flex-row items-center justify-between border-b px-4 pb-4 pt-2" style={{ borderColor: theme.border }}>
+            <View className="flex-1">
+              <Text className="text-xl font-extrabold text-white">
+                {selectedCollection === 'popular' ? t('popularNearYou') : selectedCollection === 'recommended' ? t('recommended') : t('recentlySold')}
+              </Text>
+              <Text className="mt-1 text-xs text-gray-400">{`${collectionListings.length}${collectionHasMore ? '+' : ''} listings loaded`}</Text>
+            </View>
+            <TouchableOpacity onPress={() => setSelectedCollection(null)} className="h-10 w-10 items-center justify-center rounded-xl" style={{ backgroundColor: theme.surface }} accessibilityLabel="Close section">
+              <Ionicons name="close" size={21} color={theme.text} />
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            key={selectedCollection ?? 'none'}
+            data={collectionListings}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => renderCard(item, false, collectionMetrics.get(item.id))}
+            numColumns={gridView ? 2 : 1}
+            columnWrapperStyle={gridView ? { justifyContent: 'space-between', paddingHorizontal: 16 } : undefined}
+            contentContainerStyle={{ paddingTop: 14, paddingBottom: 36 }}
+            onEndReached={() => void fetchCollectionPage(false)}
+            onEndReachedThreshold={0.6}
+            ListFooterComponent={collectionLoading && collectionListings.length > 0 ? <View className="py-5"><ActivityIndicator color={theme.primary} /></View> : collectionError && collectionListings.length > 0 ? <TouchableOpacity onPress={() => void fetchCollectionPage(false)} className="py-5"><Text className="text-center text-xs font-semibold" style={{ color: theme.primary }}>Retry loading more</Text></TouchableOpacity> : null}
+            ListEmptyComponent={<View className="items-center py-16">{collectionLoading ? <ActivityIndicator color={theme.primary} /> : collectionError ? <TouchableOpacity onPress={() => void fetchCollectionPage(true)}><Text className="text-sm font-semibold" style={{ color: theme.primary }}>{collectionError}</Text></TouchableOpacity> : <Text className="text-sm text-gray-400">No listings in this section yet.</Text>}</View>}
+          />
+          <TouchableOpacity onPress={() => setSelectedCollection(null)} className="mx-4 mb-4 items-center rounded-xl border py-3" style={{ borderColor: theme.border, backgroundColor: theme.surface }}>
+            <Text className="text-sm font-semibold" style={{ color: theme.primary }}>{t('showLess')}</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
       <Modal
         visible={showFilters}
         transparent
@@ -803,6 +1050,7 @@ export default function HomeScreen() {
       >
         <WithModalInsets>
           {(insets) => (
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <View className="flex-1 justify-end bg-black/60">
           <TouchableOpacity className="flex-1" onPress={() => setShowFilters(false)} />
           <View
@@ -814,7 +1062,7 @@ export default function HomeScreen() {
               paddingBottom: Math.max(insets.bottom, 0) + 24,
             }}
           >
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <ScrollView automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View className="mb-5 flex-row items-center justify-between">
               <View>
                 <Text className="text-lg font-bold text-white">{t('filterListings')}</Text>
@@ -915,11 +1163,11 @@ export default function HomeScreen() {
                 <Text className="font-semibold text-gray-300">{t('clear')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setShowFilters(false)}
+                onPress={() => { setShowFilters(false); setShowScrollTop(false); feedRef.current?.scrollToOffset({ offset: 0, animated: true }); }}
                 className="flex-1 items-center rounded-xl py-3"
                 style={{ backgroundColor: theme.primary }}
               >
-                <Text className="font-bold text-[#052e16]">
+                <Text className="font-bold text-[#0B1713]">
                   {t('showResults')} {displayListings.length}{' '}
                   {displayListings.length === 1 ? t('result') : t('results')}
                 </Text>
@@ -928,6 +1176,7 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         </View>
+        </KeyboardAvoidingView>
           )}
         </WithModalInsets>
       </Modal>

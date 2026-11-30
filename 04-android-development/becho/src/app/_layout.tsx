@@ -169,7 +169,7 @@ function RootNavigator() {
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
         {showDesktopSidebar && <DesktopSidebar />}
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: 1680, alignSelf: 'center' }}>
           <AppHeader />
           <View style={{ flex: 1 }}>
             <Stack

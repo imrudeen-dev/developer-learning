@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, TouchableOpacity, View } from 'react-native';
 import { AppText as Text } from '../components/app-text';
+import { ScrollToTopButton } from '../components/scroll-to-top-button';
 import { useAppPreferences } from '../lib/app-preferences';
 import { useAuth } from '../lib/auth-context';
 import { formatTimeAgo } from '../lib/listings';
@@ -30,6 +31,8 @@ export default function NotificationsScreen() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const listRef = useRef<FlatList<AppNotification>>(null);
 
   const loadNotifications = useCallback(async (showLoading = true) => {
     if (!user) {
@@ -173,7 +176,7 @@ export default function NotificationsScreen() {
           className="mt-5 rounded-xl px-5 py-3"
           style={{ backgroundColor: theme.primary }}
         >
-          <Text className="font-bold text-[#052e16]">{t('signIn')}</Text>
+          <Text className="font-bold text-[#0B1713]">{t('signIn')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -233,13 +236,17 @@ export default function NotificationsScreen() {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
+          automaticallyAdjustKeyboardInsets
           data={notifications}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 16, flexGrow: 1 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 32, flexGrow: 1 }}
+          onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+          scrollEventThrottle={16}
           renderItem={({ item }) => (
             <TouchableOpacity
               onPress={() => void markRead(item)}
-              className="mb-3 flex-row rounded-2xl border p-4"
+              className="mb-3 flex-row rounded-xl border p-4"
               style={{
                 backgroundColor: item.read_at ? theme.surface : `${theme.primary}0D`,
                 borderColor: item.read_at ? theme.border : `${theme.primary}4D`,
@@ -293,6 +300,7 @@ export default function NotificationsScreen() {
           }
         />
       )}
+      <ScrollToTopButton visible={showScrollTop} onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })} />
     </View>
   );
 }

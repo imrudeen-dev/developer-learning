@@ -1,59 +1,100 @@
-# Becho v4.0.5 — consolidated upgrade
+# Becho 4.0.7 — Premium marketplace redesign
 
-This is a full-source upgrade based on the uploaded `becho-v4.0.5.zip` project. It intentionally contains **no keyboard shortcuts or keyboard-shortcut settings**.
+This project is rebuilt from the supplied `becho-v4.0.5.zip` source and retains the existing Expo Router / React Native / Supabase architecture. This is a full-project source package, not a patch overlay.
 
-## Included changes
+## Visual direction
 
-- One reusable listing-card component is now used by Explore and My Listings/Archived Listings, with grid, list, and compact carousel layouts.
-- Consistent rounded surfaces, spacing, status/verification labels, image fallbacks, price/location metadata, engagement counts, and press feedback animations.
-- Listing performance details are connected to Explore and My Listings. Owners can inspect views and likes with profile name, profile city, and timestamp.
-- Listing identity details are now protected in the database: only the listing owner or a platform owner can retrieve viewer/liker identities. Other users receive aggregate counts only.
-- A privacy notice was added to Settings explaining what signed-in listing views/likes expose to the listing owner.
-- Scroll-to-top controls are connected to Explore and Activity/My Listings.
-- Desktop sidebar now includes a sign-out action; the mobile navigation drawer already had one.
-- Buy/sell-only enforcement is applied to new listings and offers. Legacy rental rows are preserved instead of silently being converted into sale listings by the updated source migration.
-- Activity query indexes were added for listing views and likes.
-- App/package version metadata is aligned to 4.0.5; Android versionCode is 7.
-- Duplicate Supabase migration version in the uploaded source was corrected by giving the profile-trigger migration its own version.
+The previous build contained a `UnifiedListingCard` component that was never imported by any screen. It therefore did not change the visible listing cards. This version replaces that unused component path with `PremiumListingCard`, which is actively rendered by Explore and My Listings.
 
-## Important data-safety note about rentals
+The visual system is intentionally restrained and product-led:
+- Obsidian Sage, Slate Blue, Graphite Plum and Porcelain theme palettes.
+- Dark neutral surfaces, lower-contrast borders, a muted accent, tighter radii and more deliberate typography.
+- Shared premium listing cards on Explore and seller listing management, so the same listing component is now actually used by both screens.
+- Consistent app wordmark, quick actions and desktop navigation hierarchy.
+- Seller account summary and persistent sign-out action in the desktop sidebar.
+- More consistent form, activity, chat, profile and listing-detail surfaces.
+- Subtle listing entrance motion and animated scroll-to-top visibility; no decorative bouncing or toy-like effects.
 
-The uploaded source contained an older `20261127000001_becho_v5_upgrade.sql` migration that converted every `RENT` row into `SELL`, cleared rental fields, and changed `RENTED` rows to `SOLD`. That is a destructive semantic conversion. This upgraded source removes those conversion statements and preserves any existing legacy rental rows. New rental listings and offers against legacy rentals are blocked. The app continues to show only `SELL` listings.
+## Functionality included
 
-If the old, unmodified v5 migration has **already been applied to a database**, the previous conversion may already have changed those rows. This package cannot reconstruct the original rental details automatically. Restore from a pre-migration backup if you need those original records.
+- Buy/sell only. Existing v4.0.5 sell-only database controls are retained.
+- Camera remains a full-screen native CameraView; multi-shot capture, remove and Done are retained.
+- Keyboard-aware modal and form layouts are retained.
+- Explore and My Activity use 30-row pagination with on-scroll loading. Search and filter logic remain in place.
+- My Activity uses a wrapped section grid instead of a horizontally scrolling category strip.
+- Popular, Recommended and Recently Sold open their own collection modal surfaces with independent 30-row cursors; loading more in one collection does not advance the Explore feed or another collection.
+- Inactive listings do not render a disabled Chat action.
+- Home listing cards expose contextual Message, Make offer, Manage, Like, Save and Share actions where permitted. Make offer opens the offer composer directly.
+- Manage opens My Activity directly on My Listings.
+- Scroll-to-top controls appear after scrolling down and animate away near the top.
+- Sign out remains available in Profile and the mobile drawer, and is pinned to the desktop sidebar footer.
+- No keyboard shortcut handlers, labels or settings are included.
+- No in-app views/likes privacy notice has been added.
 
-## Apply safely
+## Project version
 
-1. Back up the current source folder and take a Supabase database backup/export.
-2. Extract this ZIP and use the included `becho-v4.0.5-upgraded` folder as the project source. Keep your existing `.env`/EAS environment values; this ZIP deliberately does not contain credentials or local Supabase CLI state.
-3. Confirm the Supabase project reference before running any database command. Preview and production must not be confused.
-4. Review `supabase migration list`. The profile-trigger migration was renamed from a duplicate version (`20261127000001`) to `20261127000003`. The SQL is idempotent, but reconcile the migration history if your project has manually recorded or partially applied migrations.
-5. Apply migrations to a staging project first. After confirming the target project and migration plan, run `supabase db push`.
-6. Install and validate the app:
+- App/package version: `4.0.7`
+- Android versionCode: `8`
+- Existing application ID and EAS project ID are preserved.
+- Existing `.env` and EAS environment variables are not included. Keep your current credentials outside this archive.
 
-   ```bash
-   npm ci
-   npx expo install --check
-   npx tsc --noEmit
-   npm run lint
-   npx expo start
-   ```
+## Install and validate
 
-7. Test sign-in, publish/edit sale listing, save/like, activity tabs, listing insights as owner and non-owner, chat, offer flow, image upload, light/dark themes, responsive web, Android, and iOS before production rollout.
+1. Back up your current project and database.
+2. Extract this archive into a new folder.
+3. Copy your existing `.env` file and keep your EAS preview/production variables unchanged.
+4. Confirm the preview and production Supabase URLs are correct before any database action.
+5. Run:
+
+```bash
+npm ci
+npx expo install --check
+npx tsc --noEmit
+npm run lint
+```
+
+6. Build and test the preview variant before production:
+
+```bash
+eas build --profile preview --platform android
+```
+
+A new native build is required for the camera plugin and Android keyboard-window configuration. A JavaScript reload alone is not enough to validate native camera permission and preview behaviour.
 
 ## Supabase migration
 
-The new consolidated hardening migration is:
+The included migration is:
 
-`supabase/migrations/20261130000001_becho_v405_hardening.sql`
+`supabase/migrations/20261130000002_listing_activity_owner_access.sql`
 
-A standalone copy is supplied separately as `Becho_v4.0.5_Supabase_Migration.sql`.
+It adds pagination indexes and replaces the listing activity details RPC so individual view/like identities are returned only to the listing owner or a platform owner. It does not change listing rows or offer rows.
 
-The migration is not executed against your live Supabase database by this package. It must be applied to the correct project after backup and review.
+**Do not apply it twice.** Check the Supabase migration history first. If it was already applied during v4.0.6 testing, no database change is needed for this UI release. If it was not applied, back up the database and apply it to the correct preview project first. Confirm the target Supabase project before using the SQL Editor.
 
-## Validation status
+## Verification status
 
-- ZIP structure and source-file paths were checked.
-- Changed TypeScript/TSX files were parsed with the globally available TypeScript compiler; no parser/syntax diagnostics were reported.
-- A full dependency install, Expo type-check, lint, native/web build, and live Supabase SQL execution could not be completed in this environment because the npm registry dependency download did not complete and no database connection was used.
-- Treat staging and device/browser verification as required before release.
+- All 52 TypeScript/TSX source files passed the available TypeScript transpile/parser check with zero syntax diagnostics.
+- `app.json`, `package.json` and `package-lock.json` passed JSON parsing.
+- Local relative imports were checked; the only unresolved paths are the expected CSS imports (`global.css` and the web icon CSS module).
+- A full `npm ci` did not finish within the available environment window. Therefore a complete TypeScript type-check, ESLint run, Expo web build, EAS Android build, iOS build and physical-device test have **not** been completed here.
+- The Supabase migration has not been executed against your database.
+
+Do not replace production until the preview build passes the acceptance checks below.
+
+## Acceptance checklist
+
+- [ ] Explore uses the new shared card in grid and list layouts.
+- [ ] Popular, Recommended and Recently Sold open and close independently.
+- [ ] Message opens the correct conversation for an active listing.
+- [ ] Make offer opens the offer composer immediately for an eligible active listing.
+- [ ] Manage opens My Activity on My Listings.
+- [ ] Saved, Offers, Buying, Selling, My Listings and Archived keep their own records when switching sections.
+- [ ] More than 30 records load as the user scrolls; repeat with a large account dataset.
+- [ ] My Activity category/section controls fit without horizontal scrolling.
+- [ ] Inactive listings show no disabled Chat block.
+- [ ] Camera opens a live preview; take three photos, remove one, tap Done, and verify only the remaining photos appear.
+- [ ] Keyboard does not cover actions in Filters, Create, Chat and Make an Offer.
+- [ ] Scroll-to-top appears after scrolling and hides after returning to the top.
+- [ ] Desktop sidebar sign-out, mobile drawer sign-out and Profile sign-out work.
+- [ ] No views/likes notice or keyboard shortcut UI appears.
+- [ ] Test dark and light themes, narrow phones, tablets and desktop browser widths.

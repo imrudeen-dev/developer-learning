@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { AppText as Text, AppTextInput as TextInput } from '../../components/app-text';
 import { NotificationBell } from '../../components/notification-bell';
+import { ScrollToTopButton } from '../../components/scroll-to-top-button';
 import { APP_THEMES, useAppPreferences, type AppThemeId, type TranslationKey } from '../../lib/app-preferences';
 import { isPlatformOwner, useAuth } from '../../lib/auth-context';
 import { getListingMetrics } from '../../lib/marketplace';
@@ -54,7 +55,7 @@ function PreferencesPanel() {
 
   return (
     <View
-      className="mb-5 rounded-2xl border p-4"
+      className="mb-5 rounded-xl border p-4"
       style={{ backgroundColor: theme.surface, borderColor: theme.border }}
     >
       <Text className="font-bold text-white">{t('personalization')}</Text>
@@ -127,6 +128,8 @@ export default function ProfileScreen() {
   const [pushStatus, setPushStatus] = useState<PushRegistrationResult | 'idle'>('idle');
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState('');
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const profileScrollRef = useRef<ScrollView>(null);
   const userId = user?.id;
 
   const loadAccountData = useCallback(async () => {
@@ -380,7 +383,7 @@ export default function ProfileScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View
-            className="mb-5 h-16 w-16 items-center justify-center rounded-2xl"
+            className="mb-5 h-16 w-16 items-center justify-center rounded-xl"
             style={{ backgroundColor: `${theme.primary}26` }}
           >
             <Ionicons name="storefront-outline" size={30} color={theme.primary} />
@@ -432,7 +435,7 @@ export default function ProfileScreen() {
             {authSubmitting ? (
               <ActivityIndicator color="#052e16" />
             ) : (
-              <Text className="font-bold text-[#052e16]">{isSignUp ? t('createAccount') : t('signIn')}</Text>
+              <Text className="font-bold text-[#0B1713]">{isSignUp ? t('createAccount') : t('signIn')}</Text>
             )}
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setIsSignUp((current) => !current)} className="mt-5 items-center py-2">
@@ -458,7 +461,12 @@ export default function ProfileScreen() {
     .join('');
 
   return (
+    <View className="flex-1" style={{ backgroundColor: theme.background }}>
     <ScrollView
+      ref={profileScrollRef}
+      automaticallyAdjustKeyboardInsets
+      onScroll={(event) => setShowScrollTop(event.nativeEvent.contentOffset.y > 520)}
+      scrollEventThrottle={16}
       className="flex-1"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
@@ -491,7 +499,7 @@ export default function ProfileScreen() {
       </View>
 
       <View
-        className="mb-5 flex-row items-center rounded-2xl border p-4"
+        className="mb-5 flex-row items-center rounded-xl border p-4"
         style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       >
         <View
@@ -526,7 +534,7 @@ export default function ProfileScreen() {
           onPress={() => router.push('/settings')}
           accessibilityRole="button"
           accessibilityLabel={t('settings')}
-          className="mb-5 flex-row items-center rounded-2xl border p-4"
+          className="mb-5 flex-row items-center rounded-xl border p-4"
           style={{ backgroundColor: theme.surface, borderColor: theme.border }}
         >
           <View
@@ -569,7 +577,7 @@ export default function ProfileScreen() {
       <PreferencesPanel />
 
       <View
-        className="mb-5 rounded-2xl border p-4"
+        className="mb-5 rounded-xl border p-4"
         style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       >
         <View className="mb-4 flex-row items-center justify-between">
@@ -589,7 +597,7 @@ export default function ProfileScreen() {
           <View
             key={key}
             className={`flex-row items-center justify-between py-3 ${
-              index < 2 ? 'border-b border-white/10' : ''
+              index < 2 ? 'border-b border-[#27343D]' : ''
             }`}
           >
             <Text className="flex-1 pr-3 text-sm text-gray-200">{label}</Text>
@@ -605,7 +613,7 @@ export default function ProfileScreen() {
       </View>
 
       <View
-        className="mb-5 rounded-2xl border p-4"
+        className="mb-5 rounded-xl border p-4"
         style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       >
         <Text className="font-bold text-white">{t('sellerVerification')}</Text>
@@ -628,12 +636,12 @@ export default function ProfileScreen() {
       </View>
 
       <View
-        className="mb-5 rounded-2xl border"
+        className="mb-5 rounded-xl border"
         style={{ backgroundColor: theme.surface, borderColor: theme.border }}
       >
         <TouchableOpacity
           onPress={() => router.push('/notifications')}
-          className="flex-row items-center border-b border-white/10 px-4 py-4"
+          className="flex-row items-center border-b border-[#27343D] px-4 py-4"
         >
           <Ionicons name="notifications-outline" size={19} color="#d1d5db" />
           <Text className="ml-3 flex-1 text-sm text-white">{t('notifications')}</Text>
@@ -647,7 +655,7 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={17} color="#6b7280" />
         </TouchableOpacity>
         {PUSH_ENABLED && (
-          <View className="border-b border-white/10 px-4 py-4">
+          <View className="border-b border-[#27343D] px-4 py-4">
             <View className="flex-row items-center">
               <Ionicons name="phone-portrait-outline" size={19} color="#d1d5db" />
               <View className="ml-3 flex-1">
@@ -688,7 +696,7 @@ export default function ProfileScreen() {
       {isPlatformOwner(user) && (
         <TouchableOpacity
           onPress={() => router.push('/admin')}
-          className="mb-5 flex-row items-center rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4"
+          className="mb-5 flex-row items-center rounded-xl border border-[#7FA99A]/20 bg-[#7FA99A]/5 p-4"
         >
           <Ionicons name="shield-checkmark" size={22} color={theme.primary} />
           <View className="ml-3 flex-1">
@@ -700,5 +708,7 @@ export default function ProfileScreen() {
       )}
 
     </ScrollView>
+    <ScrollToTopButton visible={showScrollTop} onPress={() => profileScrollRef.current?.scrollTo({ y: 0, animated: true })} />
+    </View>
   );
 }

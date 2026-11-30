@@ -7,7 +7,7 @@ const IS_PREVIEW = process.env.APP_VARIANT === 'preview';
 module.exports = ({ config }) => ({
   ...config,
   // expo-camera: the in-app multi-shot camera. We never record video, so no microphone permission.
-  plugins: [...(config.plugins ?? []), ['expo-camera', { recordAudioAndroid: false }]],
+  plugins: [...(config.plugins ?? []), ['expo-camera', { cameraPermission: 'Allow Becho to use your camera to photograph items you want to sell.', recordAudioAndroid: false }]],
   name: IS_PREVIEW ? 'Becho Dev' : config.name,
   scheme: IS_PREVIEW ? 'becho-dev' : config.scheme,
   android: {

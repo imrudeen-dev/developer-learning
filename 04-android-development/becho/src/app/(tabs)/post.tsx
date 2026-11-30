@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -125,6 +126,7 @@ export default function PostListingScreen() {
   };
 
   const openCamera = () => {
+    Keyboard.dismiss();
     if (photos.length >= MAX_PHOTOS) {
       Alert.alert('Photo limit reached', 'Add up to five photos to show your item clearly.');
       return;
@@ -298,7 +300,7 @@ export default function PostListingScreen() {
   if (!user) {
     return (
       <View className="flex-1 items-center justify-center bg-[#0b0f19] px-8">
-        <View className="h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15">
+        <View className="h-16 w-16 items-center justify-center rounded-lg bg-[#7FA99A]/15">
           <Ionicons name="storefront-outline" size={30} color={BECHO_COLORS.primary} />
         </View>
         <Text className="mt-5 text-xl font-bold text-white">Sell with Becho</Text>
@@ -307,9 +309,9 @@ export default function PostListingScreen() {
         </Text>
         <TouchableOpacity
           onPress={() => router.push('/(tabs)/profile')}
-          className="mt-6 rounded-xl bg-emerald-500 px-6 py-3"
+          className="mt-6 rounded-lg bg-[#7FA99A] px-6 py-3"
         >
-          <Text className="font-bold text-[#052e16]">Sign in</Text>
+          <Text className="font-bold text-[#0B1713]">Sign in</Text>
         </TouchableOpacity>
       </View>
     );
@@ -336,10 +338,11 @@ export default function PostListingScreen() {
     <KeyboardAvoidingView
       className="flex-1 bg-[#0b0f19]"
       // Edge-to-edge Android no longer resizes for the keyboard; offset = status bar + app header.
-      behavior="padding"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : insets.top + 60}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 36 }}
         keyboardShouldPersistTaps="handled"
       >
@@ -348,7 +351,7 @@ export default function PostListingScreen() {
             <Text className="text-2xl font-extrabold text-white">Create a listing</Text>
             <Text className="mt-1 text-sm text-gray-400">A few details help buyers decide.</Text>
           </View>
-          <View className="rounded-full bg-[#1f2937] px-3 py-2">
+          <View className="rounded-full bg-[#18232D] px-3 py-2">
             <Text className="text-xs font-semibold text-gray-300">{step + 1} of 3</Text>
           </View>
         </View>
@@ -356,8 +359,8 @@ export default function PostListingScreen() {
         <View className="mb-6 flex-row">
           {steps.map((label, index) => (
             <View key={label} className="mr-2 flex-1">
-              <View className={`h-1 rounded-full ${index <= step ? 'bg-emerald-500' : 'bg-[#1f2937]'}`} />
-              <Text className={`mt-2 text-[10px] ${index === step ? 'text-emerald-300' : 'text-gray-500'}`}>
+              <View className={`h-1 rounded-full ${index <= step ? 'bg-[#7FA99A]' : 'bg-[#18232D]'}`} />
+              <Text className={`mt-2 text-[10px] ${index === step ? 'text-[#A7C8BC]' : 'text-gray-500'}`}>
                 {label}
               </Text>
             </View>
@@ -365,7 +368,7 @@ export default function PostListingScreen() {
         </View>
 
         {step === 0 && (
-          <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
+          <View className="rounded-xl border border-[#27343D] bg-[#121B23] p-4">
             <Text className="mb-2 text-xs font-semibold text-gray-300">Category</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
               {BECHO_CATEGORIES.map((item) => (
@@ -373,10 +376,10 @@ export default function PostListingScreen() {
                   key={item}
                   onPress={() => setCategory(item)}
                   className={`mr-2 rounded-full border px-3 py-2 ${
-                    category === item ? 'border-emerald-500 bg-emerald-500/15' : 'border-white/10'
+                    category === item ? 'border-[#7FA99A] bg-[#7FA99A]/15' : 'border-[#27343D]'
                   }`}
                 >
-                  <Text className={`text-xs ${category === item ? 'text-emerald-300' : 'text-gray-400'}`}>
+                  <Text className={`text-xs ${category === item ? 'text-[#A7C8BC]' : 'text-gray-400'}`}>
                     {item}
                   </Text>
                 </TouchableOpacity>
@@ -390,7 +393,7 @@ export default function PostListingScreen() {
               placeholder="Example: iPhone 15 Pro, excellent condition"
               placeholderTextColor={BECHO_COLORS.textMuted}
               maxLength={90}
-              className="mb-4 rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+              className="mb-4 rounded-lg border border-[#27343D] bg-[#0B1117] px-3 py-3 text-white"
               accessibilityLabel="Listing title"
             />
             <Text className="mb-2 text-xs font-semibold text-gray-300">Description</Text>
@@ -402,7 +405,7 @@ export default function PostListingScreen() {
               multiline
               maxLength={1200}
               textAlignVertical="top"
-              className="mb-4 min-h-28 rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+              className="mb-4 min-h-28 rounded-lg border border-[#27343D] bg-[#0B1117] px-3 py-3 text-white"
               accessibilityLabel="Listing description"
             />
             <Text className="mb-2 text-xs font-semibold text-gray-300">
@@ -414,14 +417,14 @@ export default function PostListingScreen() {
               placeholder="0"
               placeholderTextColor={BECHO_COLORS.textMuted}
               keyboardType="decimal-pad"
-              className="rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+              className="rounded-lg border border-[#27343D] bg-[#0B1117] px-3 py-3 text-white"
               accessibilityLabel="Price"
             />
           </View>
         )}
 
         {step === 1 && (
-          <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
+          <View className="rounded-xl border border-[#27343D] bg-[#121B23] p-4">
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-sm font-bold text-white">Photos</Text>
               <Text className="text-xs text-gray-500">{photos.length}/{MAX_PHOTOS}</Text>
@@ -435,28 +438,28 @@ export default function PostListingScreen() {
                 disabled={photos.length >= MAX_PHOTOS}
                 accessibilityRole="button"
                 accessibilityLabel="Open camera"
-                className="flex-1 flex-row items-center justify-center rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/5 py-4"
+                className="flex-1 flex-row items-center justify-center rounded-lg border border-dashed border-[#7FA99A]/40 bg-[#7FA99A]/5 py-4"
                 style={{ opacity: photos.length >= MAX_PHOTOS ? 0.5 : 1 }}
               >
                 <Ionicons name="camera-outline" size={20} color={BECHO_COLORS.primary} />
-                <Text className="ml-2 text-sm font-semibold text-emerald-300">Camera</Text>
+                <Text className="ml-2 text-sm font-semibold text-[#A7C8BC]">Camera</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => void pickPhotos()}
                 disabled={photos.length >= MAX_PHOTOS}
                 accessibilityRole="button"
                 accessibilityLabel="Choose photos from gallery"
-                className="flex-1 flex-row items-center justify-center rounded-xl border border-dashed border-emerald-500/50 bg-emerald-500/5 py-4"
+                className="flex-1 flex-row items-center justify-center rounded-lg border border-dashed border-[#7FA99A]/40 bg-[#7FA99A]/5 py-4"
                 style={{ opacity: photos.length >= MAX_PHOTOS ? 0.5 : 1 }}
               >
                 <Ionicons name="images-outline" size={20} color={BECHO_COLORS.primary} />
-                <Text className="ml-2 text-sm font-semibold text-emerald-300">Gallery</Text>
+                <Text className="ml-2 text-sm font-semibold text-[#A7C8BC]">Gallery</Text>
               </TouchableOpacity>
             </View>
 
             <View className="mb-6" onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
               {photos.length === 0 ? (
-                <View className="items-center rounded-xl border border-white/10 bg-[#0f172a] py-8">
+                <View className="items-center rounded-xl border border-[#27343D] bg-[#0f172a] py-8">
                   <Ionicons name="image-outline" size={28} color={BECHO_COLORS.textMuted} />
                   <Text className="mt-2 text-xs text-gray-500">No photos yet</Text>
                 </View>
@@ -492,14 +495,14 @@ export default function PostListingScreen() {
               <TouchableOpacity
                 onPress={() => void detectLocation()}
                 disabled={locating}
-                className="flex-row items-center rounded-full bg-emerald-500/10 px-3 py-2"
+                className="flex-row items-center rounded-full bg-[#7FA99A]/10 px-3 py-2"
               >
                 {locating ? (
                   <ActivityIndicator size="small" color={BECHO_COLORS.primary} />
                 ) : (
                   <>
                     <Ionicons name="locate-outline" size={15} color={BECHO_COLORS.primary} />
-                    <Text className="ml-1 text-xs font-semibold text-emerald-300">Use GPS</Text>
+                    <Text className="ml-1 text-xs font-semibold text-[#A7C8BC]">Use GPS</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -509,7 +512,7 @@ export default function PostListingScreen() {
               onChangeText={setCity}
               placeholder="City"
               placeholderTextColor={BECHO_COLORS.textMuted}
-              className="mb-3 rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+              className="mb-3 rounded-lg border border-[#27343D] bg-[#0B1117] px-3 py-3 text-white"
               accessibilityLabel="City"
             />
             <TextInput
@@ -517,14 +520,14 @@ export default function PostListingScreen() {
               onChangeText={setLocality}
               placeholder="Neighborhood or area"
               placeholderTextColor={BECHO_COLORS.textMuted}
-              className="rounded-xl border border-white/10 bg-[#1f2937] px-3 py-3 text-white"
+              className="rounded-lg border border-[#27343D] bg-[#0B1117] px-3 py-3 text-white"
               accessibilityLabel="Neighborhood"
             />
           </View>
         )}
 
         {step === 2 && (
-          <View className="rounded-2xl border border-white/10 bg-[#111827] p-4">
+          <View className="rounded-xl border border-[#27343D] bg-[#121B23] p-4">
             <Text className="text-base font-bold text-white">Ready to publish?</Text>
             <Text className="mb-4 mt-1 text-sm text-gray-400">
               Check your details before your listing goes live.
@@ -532,7 +535,7 @@ export default function PostListingScreen() {
             {photos[0] && (
               <Image source={{ uri: photos[0].uri }} className="mb-4 h-48 w-full rounded-xl" resizeMode="cover" />
             )}
-            <Text className="text-lg font-extrabold text-emerald-400">
+            <Text className="text-lg font-extrabold text-[#8DB6A7]">
               ₹{Number(price || 0).toLocaleString('en-IN')}
             </Text>
             <Text className="mt-1 text-base font-bold text-white">{title || 'Your listing title'}</Text>
@@ -540,7 +543,7 @@ export default function PostListingScreen() {
             <Text className="mt-3 text-sm leading-5 text-gray-300">
               {description || 'No description added.'}
             </Text>
-            <View className="mt-4 flex-row items-center rounded-xl bg-emerald-500/10 p-3">
+            <View className="mt-4 flex-row items-center rounded-lg bg-[#7FA99A]/10 p-3">
               <Ionicons name="shield-checkmark-outline" size={17} color={BECHO_COLORS.primary} />
               <Text className="ml-2 flex-1 text-xs leading-4 text-emerald-200">
                 Keep conversations and payments on trusted channels. Never share verification codes.
@@ -563,18 +566,18 @@ export default function PostListingScreen() {
               onPress={() => {
                 if (validateStep()) setStep((current) => current + 1);
               }}
-              className="flex-1 items-center rounded-xl bg-emerald-500 py-3.5"
+              className="flex-1 items-center rounded-lg bg-[#7FA99A] py-3.5"
             >
-              <Text className="font-bold text-[#052e16]">Continue</Text>
+              <Text className="font-bold text-[#0B1713]">Continue</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               onPress={() => void publishListing()}
               disabled={submitting}
-              className="flex-1 flex-row items-center justify-center rounded-xl bg-emerald-500 py-3.5"
+              className="flex-1 flex-row items-center justify-center rounded-lg bg-[#7FA99A] py-3.5"
             >
               {submitting && <ActivityIndicator size="small" color="#052e16" />}
-              <Text className={`font-bold text-[#052e16] ${submitting ? 'ml-2' : ''}`}>
+              <Text className={`font-bold text-[#0B1713] ${submitting ? 'ml-2' : ''}`}>
                 {submitting ? 'Publishing…' : 'Publish listing'}
               </Text>
             </TouchableOpacity>

@@ -7,11 +7,13 @@ import {
   BackHandler,
   Image,
   Linking,
+  Modal,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './app-text';
 import { BECHO_COLORS } from '../lib/theme';
 
@@ -31,10 +33,11 @@ interface MultiShotCameraProps {
 
 /**
  * An in-app camera that stays open between shots, so a seller can take several photos in a row.
- * It fills its parent (the Create screen), so the app header and tab bar keep handling the system bars.
+ * It renders in a dedicated full-screen Modal so the camera preview is not clipped by the Create form or keyboard.
  */
 export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: MultiShotCameraProps) {
   const [permission, requestPermission] = useCameraPermissions();
+  const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
   const [facing, setFacing] = useState<CameraType>('back');
   const [shots, setShots] = useState<CapturedShot[]>([]);
@@ -87,14 +90,17 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
 
   if (!permission) {
     return (
-      <View style={[styles.root, styles.center]}>
-        <ActivityIndicator color={BECHO_COLORS.primary} />
-      </View>
+      <Modal visible animationType="slide" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={requestClose}>
+        <View style={[styles.root, styles.center]}>
+          <ActivityIndicator color={BECHO_COLORS.primary} />
+        </View>
+      </Modal>
     );
   }
 
   if (!permission.granted) {
     return (
+      <Modal visible animationType="slide" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={requestClose}>
       <View style={[styles.root, styles.center, { paddingHorizontal: 32 }]}>
         <Ionicons name="camera-outline" size={44} color={BECHO_COLORS.primary} />
         <Text className="mt-4 text-center text-lg font-bold text-white">Camera access needed</Text>
@@ -104,28 +110,30 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
         {permission.canAskAgain ? (
           <TouchableOpacity
             onPress={() => void requestPermission()}
-            className="mt-6 rounded-xl bg-emerald-500 px-6 py-3"
+            className="mt-6 rounded-xl bg-[#7FA99A] px-6 py-3"
             accessibilityRole="button"
           >
-            <Text className="font-bold text-[#052e16]">Allow camera</Text>
+            <Text className="font-bold text-[#0B1713]">Allow camera</Text>
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
             onPress={() => void Linking.openSettings()}
-            className="mt-6 rounded-xl bg-emerald-500 px-6 py-3"
+            className="mt-6 rounded-xl bg-[#7FA99A] px-6 py-3"
             accessibilityRole="button"
           >
-            <Text className="font-bold text-[#052e16]">Open settings</Text>
+            <Text className="font-bold text-[#0B1713]">Open settings</Text>
           </TouchableOpacity>
         )}
         <TouchableOpacity onPress={onClose} className="mt-4 px-4 py-2" accessibilityRole="button">
           <Text className="text-sm font-semibold text-gray-300">Not now</Text>
         </TouchableOpacity>
       </View>
+      </Modal>
     );
   }
 
   return (
+    <Modal visible animationType="slide" presentationStyle="fullScreen" statusBarTranslucent navigationBarTranslucent onRequestClose={requestClose}>
     <View style={styles.root}>
       <CameraView
         ref={cameraRef}
@@ -136,7 +144,7 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
       />
 
       {/* top bar */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity
           onPress={requestClose}
           style={styles.roundButton}
@@ -161,7 +169,7 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
       </View>
 
       {/* bottom controls */}
-      <View style={styles.bottom}>
+      <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 8) + 12 }]}>
         {shots.length > 0 && (
           <ScrollView
             horizontal
@@ -208,7 +216,7 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
               accessibilityLabel="Add photos to listing"
               style={[styles.doneButton, { opacity: shots.length === 0 ? 0.4 : 1 }]}
             >
-              <Text className="text-sm font-bold text-[#052e16]">
+              <Text className="text-sm font-bold text-[#0B1713]">
                 Done{shots.length > 0 ? ` (${shots.length})` : ''}
               </Text>
             </TouchableOpacity>
@@ -216,6 +224,7 @@ export function MultiShotCamera({ existingCount, maxPhotos, onDone, onClose }: M
         </View>
       </View>
     </View>
+    </Modal>
   );
 }
 

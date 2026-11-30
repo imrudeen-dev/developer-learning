@@ -7,11 +7,11 @@ module.exports = {
     extend: {
       colors: {
         becho: {
-          background: '#0b0f19',
-          surface: '#111827',
-          elevated: '#1f2937',
-          accent: '#22c55e',
-          muted: '#9ca3af',
+          background: '#0b1117',
+          surface: '#121b23',
+          elevated: '#18232d',
+          accent: '#7fa99a',
+          muted: '#9aa8a2',
         },
       },
     },

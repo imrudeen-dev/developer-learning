@@ -50,49 +50,43 @@ export function AppHeader() {
   return (
     <>
       <View
-        className="flex-row items-center border-b px-3 py-2.5"
-        style={{
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          paddingTop: Math.max(insets.top, 0) + 10,
-        }}
+        className="flex-row items-center border-b px-4"
+        style={{ minHeight: 64, backgroundColor: theme.surface, borderColor: theme.border, paddingTop: Math.max(insets.top, 0), paddingBottom: 7 }}
       >
         {showMenu && (
-          <TouchableOpacity
-            onPress={() => setMenuVisible(true)}
-            className="mr-3 h-10 w-10 items-center justify-center rounded-xl"
-            style={{ backgroundColor: theme.background }}
-            accessibilityRole="button"
-            accessibilityLabel={t('openMenu')}
-          >
-            <Ionicons name="menu-outline" size={23} color={theme.primary} />
+          <TouchableOpacity onPress={() => setMenuVisible(true)} className="mr-3 h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('openMenu')}>
+            <Ionicons name="menu-outline" size={20} color={theme.text} />
           </TouchableOpacity>
         )}
-        <View className="flex-1">
-          <Text className="text-lg font-black tracking-tight text-white">Becho</Text>
-          <Text className="text-[10px] text-gray-400">{t('tagline')}</Text>
+        <View className="mr-3 h-9 w-9 items-center justify-center rounded-lg" style={{ backgroundColor: theme.primary }}>
+          <Ionicons name="pricetag" size={17} color="#0B1713" />
         </View>
-        <TouchableOpacity
-          onPress={startTour}
-          className="mr-2 h-10 w-10 items-center justify-center rounded-xl"
-          style={{ backgroundColor: theme.background }}
-          accessibilityRole="button"
-          accessibilityLabel={t('guidedTour')}
-        >
-          <Ionicons name="help-circle-outline" size={20} color={theme.primary} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => router.push('/notifications')}
-          className="h-10 w-10 items-center justify-center rounded-xl"
-          style={{ backgroundColor: theme.background }}
-          accessibilityRole="button"
-          accessibilityLabel={t('notifications')}
-        >
-          <Ionicons name="notifications-outline" size={19} color={theme.primary} />
-          {unreadCount > 0 && (
-            <View className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-rose-500" />
+        <View className="flex-1">
+          <Text style={{ color: theme.text, fontSize: 16, fontWeight: '900', letterSpacing: 1.1 }}>BECHO</Text>
+          <Text style={{ color: theme.muted, fontSize: 9, letterSpacing: 0.7 }}>{t('tagline')}</Text>
+        </View>
+        <View className="flex-row items-center" style={{ gap: 7 }}>
+          {canCreate && (
+            <TouchableOpacity onPress={() => router.push('/(tabs)/post')} className="h-9 flex-row items-center rounded-lg px-3" style={{ backgroundColor: theme.primary }} accessibilityRole="button" accessibilityLabel={t('createListing')}>
+              <Ionicons name="add" size={17} color="#0B1713" />
+              <Text style={{ marginLeft: 5, color: '#0B1713', fontSize: 11, fontWeight: '900' }}>{t('sell')}</Text>
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push('/chats')} className="h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('chats')}>
+            <Ionicons name="chatbubble-ellipses-outline" size={17} color={theme.text} />
+          </TouchableOpacity>
+          {!showMenu ? (
+            <>
+              <TouchableOpacity onPress={() => router.push('/(tabs)/orders')} className="h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('activity')}><Ionicons name="layers-outline" size={17} color={theme.text} /></TouchableOpacity>
+              <TouchableOpacity onPress={startTour} className="h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('guidedTour')}><Ionicons name="help-circle-outline" size={17} color={theme.text} /></TouchableOpacity>
+              <TouchableOpacity onPress={() => router.push('/profile')} className="h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('profile')}><Ionicons name="person-outline" size={17} color={theme.text} /></TouchableOpacity>
+            </>
+          ) : null}
+          <TouchableOpacity onPress={() => router.push('/notifications')} className="h-9 w-9 items-center justify-center rounded-lg border" style={{ backgroundColor: theme.background, borderColor: theme.border }} accessibilityRole="button" accessibilityLabel={t('notifications')}>
+            <Ionicons name="notifications-outline" size={17} color={theme.text} />
+            {unreadCount > 0 ? <View className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-400" /> : null}
+          </TouchableOpacity>
+        </View>
       </View>
 
       <Modal
@@ -150,7 +144,7 @@ export function AppHeader() {
               const navigationButton = (
                 <TouchableOpacity
                   onPress={() => navigate(item.path)}
-                  className="mb-1 min-h-12 flex-row items-center rounded-xl px-3"
+                  className="mb-1 min-h-12 flex-row items-center rounded-lg px-3"
                   style={{ backgroundColor: active ? `${theme.primary}1A` : 'transparent' }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
@@ -181,13 +175,13 @@ export function AppHeader() {
               <TouchableOpacity
                 onPress={() => navigate('/(tabs)/post')}
                 disabled={!canCreate}
-                className="mt-3 min-h-12 flex-row items-center justify-center rounded-xl px-3"
+                className="mt-3 min-h-12 flex-row items-center justify-center rounded-lg px-3"
                 style={{ backgroundColor: theme.primary, opacity: canCreate ? 1 : 0.55 }}
                 accessibilityRole="button"
                 accessibilityLabel={t('createListing')}
               >
                 <Ionicons name="add" size={19} color="#052e16" />
-                <Text className="ml-2 text-sm font-bold text-[#052e16]">{t('createListing')}</Text>
+                <Text className="ml-2 text-sm font-bold text-[#0B1713]">{t('createListing')}</Text>
               </TouchableOpacity>
             </TourTarget>
 
@@ -196,7 +190,7 @@ export function AppHeader() {
                 setMenuVisible(false);
                 startTour();
               }}
-              className="mt-2 min-h-12 flex-row items-center rounded-xl px-3"
+              className="mt-2 min-h-12 flex-row items-center rounded-lg px-3"
               style={{ backgroundColor: theme.background }}
               accessibilityRole="button"
             >
@@ -204,7 +198,7 @@ export function AppHeader() {
               <Text className="ml-3 text-sm font-semibold text-white">{t('guidedTour')}</Text>
             </TouchableOpacity>
 
-            <View className="mt-auto rounded-2xl border p-3" style={{ borderColor: theme.border }}>
+            <View className="mt-auto rounded-xl border p-3" style={{ borderColor: theme.border }}>
               <Text className="text-xs font-semibold text-gray-300">{t('meetSafely')}</Text>
               <Text className="mt-1 text-[11px] leading-4 text-gray-500">
                 {t('neighborhoodMarketplace')}
@@ -302,8 +296,8 @@ export function AppFooter() {
             <TouchableOpacity
               onPress={() => router.push(item.path)}
               disabled={isCreate && !canCreate}
-              className="min-h-12 w-full items-center justify-center"
-              style={{ opacity: isCreate && !canCreate ? 0.45 : 1 }}
+              className="min-h-12 w-full items-center justify-center rounded-lg"
+              style={{ opacity: isCreate && !canCreate ? 0.45 : 1, backgroundColor: active ? `${theme.primary}14` : 'transparent', marginHorizontal: 3 }}
               accessibilityRole="button"
               accessibilityState={{ selected: active, disabled: isCreate && !canCreate }}
               accessibilityLabel={t(item.translation)}
